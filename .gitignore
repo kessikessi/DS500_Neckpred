@@ -1,8 +1,1 @@
-# ignore these files
-.vscode
-.DS_Store
-.venv/
-__pycache__/
-*.pyc
-.env
-.pytest_cache/
+*.parquet

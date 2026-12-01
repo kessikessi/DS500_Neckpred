@@ -1,0 +1,13 @@
+Original user-supplied files, renamed only. Raw archive is supplemental; canonical labels and Laurens features must come from his own 72h parquet. Do not use any of these raw future observations as predictors.
+
+kirchentellinsfurt_q.csv <- Messwerte der Station - F Messwerte _Einzelwerte_ 2026-11-04 (2).csv
+horb_q.csv <- Horb Abfluss(3).csv
+ammer_q.csv <- Ammer Abfluss(3).csv
+steinlach_q.csv <- Steinlach Abfluss(3).csv
+oberndorf_w.csv <- Messwerte der Station - F Messwerte _Einzelwerte_ 2026-11-26.csv
+oberndorf_q.csv <- Messwerte der Station - F Messwerte _Einzelwerte_ 2026-11-26 (1).csv
+rottweil_q.csv <- Messwerte der Station - F Messwerte _Einzelwerte_ 2026-11-26 (2).csv
+rottweil_w.csv <- Messwerte der Station - F Messwerte _Einzelwerte_ 2026-11-26 (3).csv
+dwd_hourly.csv <- weather_data_hourly_2000_2026.csv
+open_meteo.csv <- open-meteo-48.53N9.04E334m.csv
+Standalone update: canonical 72h parquet, pegel_kirchentellinsfurt.csv, pegel_horb.csv and weather_data_hourly_1968_2026.csv are copied from the uploaded data.zip. Historical DWD supplementary file retained, identical precipitation and temperature values to new DWD file for the overlap from 2000 onward.

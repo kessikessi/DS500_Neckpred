@@ -1,0 +1,43 @@
+--- a/code/forecast_eval.py
++++ b/code/forecast_eval.py
+@@ -27,7 +27,6 @@
+ import matplotlib.pyplot as plt
+ import numpy as np
+ import pandas as pd
+-import pyarrow.parquet as pq
+ import seaborn as sns
+ from sklearn.base import BaseEstimator, RegressorMixin, clone
+ from sklearn.metrics import make_scorer, mean_absolute_error, mean_squared_error
+@@ -76,6 +75,7 @@
+ # Data loading
+ # ---------------------------------------------------------------------------
+ def _select_columns(data_path, predictor_pattern):
++    import pyarrow.parquet as pq
+     columns = pq.read_schema(data_path).names
+     pattern = re.compile(predictor_pattern)
+     predictor_columns = [
+@@ -547,6 +547,24 @@
+         'weighted_rmse': np.sqrt(horizon_weighted_mse),
+         'weighted_mae': horizon_weighted_mae,
+     })
++    # Add project reporting regimes without changing Laurens' original five regimes,
++    # scoring, tuning or winner selection. Masks use the ACTUAL target level.
++    for regime, mask in {
++        'project_low_90_130': (actual >= 90) & (actual <= 130),
++        'project_normal_130_200': (actual > 130) & (actual <= 200),
++        'project_high_gt200': actual > 200,
++    }.items():
++        count = mask.sum(axis=0)
++        ae = np.where(mask, np.abs(errors), 0).sum(axis=0)
++        se = np.where(mask, errors ** 2, 0).sum(axis=0)
++        h_mae = np.divide(ae, count, out=np.full(count.shape, np.nan), where=count > 0)
++        h_rmse = np.sqrt(np.divide(se, count, out=np.full(count.shape, np.nan), where=count > 0))
++        horizon_metrics[f'n_{regime}'] = count
++        horizon_metrics[f'mae_{regime}'] = h_mae
++        horizon_metrics[f'rmse_{regime}'] = h_rmse
++        metrics[f'n_{regime}'] = int(count.sum())
++        metrics[f'mae_{regime}'] = np.nanmean(h_mae) if count.sum() else np.nan
++        metrics[f'rmse_{regime}'] = np.sqrt(se.sum() / count.sum()) if count.sum() else np.nan
+     return metrics, horizon_metrics
+ 
+ # Necessary, because during random grid search, sklearn interprets higher values
