@@ -1,0 +1,32 @@
+# Python packages needed to run the code in code/ (notebooks + forecast_eval.py, lstm_model.py).
+# Versions are the ones installed in the `ds_project2` environment the notebooks were run with.
+# Install with: pip install -r requirements.txt
+
+# Core data handling
+numpy==2.4.6
+pandas==3.1.0
+pyarrow==26.0.0        # parquet I/O (pandas.read_parquet / to_parquet)
+polars==2.0.0          # dwd_api.ipynb
+
+# Plotting
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# Modelling
+scipy==1.17.1
+scikit-learn==1.9.1
+xgboost==3.4.2
+torch==2.14.1          # LSTM (lstm.ipynb, lstm_model.py)
+joblib==1.6.0          # model / result caching
+
+# Data download
+requests==2.34.2
+wetterdienst==0.186.0  # DWD weather data (dwd_api.ipynb)
+
+# Running the notebooks
+jupyter
+ipykernel
+
+# Weather data API (for running the API server)
+wetterdienst>=0.105
+

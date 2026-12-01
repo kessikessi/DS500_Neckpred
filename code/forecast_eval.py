@@ -274,7 +274,7 @@ def extreme_water_weights(y, low_quantile=0.10, high_quantile=0.90, strength=5.0
                                    strength=strength)
 
 
-def extreme_bimodal_weights(y, low_threshold=140, high_threshold=180, upper_range=40,
+def extreme_bimodal_weights(y, low_threshold=130, high_threshold=180, upper_range=40,
                             lower_range=40, peak=5.0):
     """Create one training weight per row, based on defined extreme water levels.
 
@@ -495,7 +495,7 @@ def _regime_metrics(actual, errors):
         result[f'mae_{regime}'] = np.mean(np.abs(regime_errors)) if count else np.nan
     return result
 
-
+# Horizon metrics split into regimes
 def compute_metrics(actual, predicted, model_name, weight_function=defined_extreme_weights):
     """Overall and per-horizon metrics. Used for every model and every stage.
 
