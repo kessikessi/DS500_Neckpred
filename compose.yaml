@@ -1,0 +1,92 @@
+# Base setup. Runs the same on a laptop and on the server.
+#
+#   local:   docker compose up -d                 (also reads compose.override.yaml)
+#   server:  COMPOSE_FILE=compose.yaml:compose.prod.yaml in .env, then
+#            docker compose pull && docker compose up -d
+#
+# All settings come from .env (copy .env.example). See docs/betrieb.md.
+
+name: neckar
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Connection of all pipeline containers (pipeline user, owns the schemas).
+x-pipeline-env: &pipeline-env
+  NECKAR_DB_HOST: db
+  NECKAR_DB_PORT: "5432"
+  NECKAR_DB_NAME: ${POSTGRES_DB:-neckar}
+  NECKAR_DB_USER: neckar_pipeline
+  NECKAR_DB_PASSWORD: ${NECKAR_PIPELINE_PASSWORD:?set NECKAR_PIPELINE_PASSWORD in .env}
+
+x-pipeline-image: &pipeline-image ghcr.io/kessikessi/neckar-pipeline:${NECKAR_IMAGE_TAG:-latest}
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-neckar}
+      POSTGRES_USER: ${POSTGRES_SUPERUSER:-neckar_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set POSTGRES_SUPERUSER_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging: *logging
+
+  # Runs once at every start: creates/updates roles and applies migrations.
+  migrate:
+    image: *pipeline-image
+    command: ["neckar", "migrate"]
+    restart: "no"
+    environment:
+      <<: *pipeline-env
+      NECKAR_DB_ADMIN_USER: ${POSTGRES_SUPERUSER:-neckar_admin}
+      NECKAR_DB_ADMIN_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      NECKAR_DASHBOARD_PASSWORD: ${NECKAR_DASHBOARD_PASSWORD:?set NECKAR_DASHBOARD_PASSWORD in .env}
+      NECKAR_READER_USER: ${NECKAR_READER_USER:-}
+      NECKAR_READER_PASSWORD: ${NECKAR_READER_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    logging: *logging
+
+  # Starts all scheduled jobs (see docker/schedule.txt).
+  scheduler:
+    image: *pipeline-image
+    command: ["neckar", "scheduler"]
+    restart: unless-stopped
+    environment:
+      <<: *pipeline-env
+    volumes:
+      - models:/srv/models
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+  dashboard:
+    image: ghcr.io/kessikessi/neckar-dashboard:${NECKAR_IMAGE_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      NECKAR_DATA_PROVIDER: ${NECKAR_DATA_PROVIDER:-dummy}
+      NECKAR_DB_HOST: db
+      NECKAR_DB_PORT: "5432"
+      NECKAR_DB_NAME: ${POSTGRES_DB:-neckar}
+      NECKAR_DB_USER: neckar_dashboard
+      NECKAR_DB_PASSWORD: ${NECKAR_DASHBOARD_PASSWORD}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
+volumes:
+  pgdata:
+  models:

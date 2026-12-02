@@ -1,0 +1,93 @@
+"""Command line entry point: ``neckar <command>``.
+
+Commands
+
+    migrate     create or update roles, then apply pending schema migrations
+    scheduler   run the jobs from the schedule file until stopped
+    heartbeat   minimal job that only records a run (checks the whole chain)
+    status      show the newest job runs
+
+Every command can also be started by hand on the server, for example
+``docker compose run --rm scheduler neckar status``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import logging
+import sys
+
+from neckar import __version__, config
+
+
+def _setup_logging() -> None:
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
+
+def cmd_migrate(_: argparse.Namespace) -> None:
+    from neckar.migrate import apply_migrations, ensure_roles
+
+    pipeline = config.pipeline_db()
+    ensure_roles(config.admin_db(), config.role_passwords(), pipeline.dbname)
+    apply_migrations(pipeline, config.migrations_dir())
+
+
+def cmd_scheduler(_: argparse.Namespace) -> None:
+    from neckar.scheduler import run_forever
+
+    run_forever(config.schedule_file())
+
+
+def cmd_heartbeat(_: argparse.Namespace) -> None:
+    from neckar.db import connect
+    from neckar.jobs.runs import job_run
+
+    with connect(config.pipeline_db()) as conn, job_run(conn, "heartbeat") as run:
+        run.message = f"neckar {__version__}"
+
+
+def cmd_status(args: argparse.Namespace) -> None:
+    from neckar.db import connect
+
+    with connect(config.pipeline_db()) as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT job, status, started_at, finished_at, rows_written, coalesce(message, '')
+              FROM ops.job_run ORDER BY started_at DESC LIMIT %s
+            """,
+            (args.limit,),
+        )
+        rows = cur.fetchall()
+    if not rows:
+        print("No job runs yet.")
+    for job, status, started, finished, n, message in rows:
+        duration = f"{(finished - started).total_seconds():.1f}s" if finished else "-"
+        print(f"{started:%Y-%m-%d %H:%M:%S}Z  {job:<20} {status:<8} {duration:>8}  rows={n}  {message}")
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="neckar", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--version", action="version", version=f"neckar {__version__}")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("migrate", help="create roles and apply migrations").set_defaults(func=cmd_migrate)
+    sub.add_parser("scheduler", help="run scheduled jobs").set_defaults(func=cmd_scheduler)
+    sub.add_parser("heartbeat", help="record a test run").set_defaults(func=cmd_heartbeat)
+    status = sub.add_parser("status", help="show the newest job runs")
+    status.add_argument("--limit", type=int, default=20)
+    status.set_defaults(func=cmd_status)
+
+    args = parser.parse_args(argv)
+    _setup_logging()
+    try:
+        args.func(args)
+    except Exception:
+        logging.getLogger("neckar").exception("Command %s failed", args.command)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

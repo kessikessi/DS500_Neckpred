@@ -1,10 +1,16 @@
+# Keep the build context small: images only need app/, src/, db/ and docker/.
 .git
-.venv
+.github
+.venv*
 data
 out
 code
+original_laurens
+DS500_Neckpred
 tests
+backups
 **/__pycache__
 *.parquet
 *.csv
+*.bat
 .env
