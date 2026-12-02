@@ -1,1 +1,17 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Editor and OS files
+.vscode/
+.idea/
+.DS_Store
+
+# Secrets
+.env
+
+# Generated data and results (raw inputs that are already tracked stay tracked)
 *.parquet
+out/
