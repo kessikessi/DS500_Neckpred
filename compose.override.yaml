@@ -1,0 +1,27 @@
+# Local development only. Docker Compose reads this file automatically next
+# to compose.yaml. On the server it is not used (COMPOSE_FILE in .env).
+#
+# Builds the images from the working copy and makes the database and the
+# dashboard reachable on this machine only (127.0.0.1).
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: docker/pipeline.Dockerfile
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: docker/pipeline.Dockerfile
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: docker/dashboard.Dockerfile
+    ports:
+      - "127.0.0.1:8050:8050"

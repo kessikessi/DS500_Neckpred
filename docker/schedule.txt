@@ -1,0 +1,11 @@
+# When which job runs. Read by `neckar scheduler` (service "scheduler").
+#
+# Five cron fields in UTC (minute hour day-of-month month day-of-week),
+# followed by the arguments of `neckar`. Each job runs in its own process,
+# a job is skipped while its previous run is still going.
+#
+# Planned (added with the corresponding jobs):
+#   */15 * * * *   ingest      fetch new measurements from all sources
+#   5 * * * *      predict     hourly 72 h forecast with the active model
+
+*/15 * * * *   heartbeat

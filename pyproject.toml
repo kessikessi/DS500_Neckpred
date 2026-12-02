@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "neckar"
+version = "0.1.0"
+description = "Data pipeline for the Neckar water level forecast (DS500, University of Tübingen)"
+requires-python = ">=3.12"
+dependencies = [
+    "psycopg[binary]==3.2.13",
+    "apscheduler==3.11.3",
+]
+
+[project.scripts]
+neckar = "neckar.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

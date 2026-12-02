@@ -1,4 +1,4 @@
-# Container image for the dashboard. Runs the same on a laptop and on bwCloud.
+# Image of the dashboard. Build from the repo root: docker build -f docker/dashboard.Dockerfile .
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

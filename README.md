@@ -12,7 +12,11 @@ Repository for the group Data Science Project DS500 (University of Tübingen, wi
 | `tests/` | `test_smoke.py` for the pipeline (synthetic data), `test_dashboard.py` for the dashboard |
 | `data/` | Raw input data of the training pipeline (gauges, discharge, DWD, Open-Meteo) |
 | `original_laurens/` | Original notebooks and modules, kept for reference only |
-| `Dockerfile` | Container image of the dashboard |
+| `src/neckar/` | Server pipeline: database access, migrations, scheduler, jobs (`neckar` command) |
+| `db/migrations/` | SQL migrations of the database schema |
+| `docker/` | Dockerfiles of both images and the job schedule |
+| `compose*.yaml`, `.env.example` | Docker Compose setup, see `docs/betrieb.md` |
+| `.github/workflows/` | Tests and image builds |
 
 ## Training pipeline
 
@@ -78,22 +82,25 @@ Then open http://127.0.0.1:8050. Run the dashboard tests with `pytest`.
 
 ### Run with Docker (as on the server)
 
+The whole stack (database, pipeline, dashboard) starts with Docker Compose, see `docs/betrieb.md`.
+
 ```bash
-docker build -t neckar-dashboard .
-docker run --rm -p 8050:8050 neckar-dashboard
+cp .env.example .env    # fill in passwords
+docker compose up -d --build
 ```
 
-The container serves the app with gunicorn on port 8050 and exposes `/health` for health checks.
+The dashboard container serves the app with gunicorn on port 8050 and exposes `/health` for health checks.
 
-## Planned architecture
+## Architecture
 
-The goal is that the whole project runs on any Linux machine with Docker: PostgreSQL as the only data store, scheduled jobs for data ingestion and forecasting, the dashboard reading finished forecasts from the database, and Caddy for HTTPS. The server is an Oracle Cloud VM (Ampere A1). The next steps are listed below.
+Database schema, migrations, scheduler, Docker Compose setup and CI exist (see `docs/betrieb.md`). The goal is that the whole project runs on any Linux machine with Docker: PostgreSQL as the only data store, scheduled jobs for data ingestion and forecasting, the dashboard reading finished forecasts from the database, and Caddy for HTTPS. The server is an Oracle Cloud VM (Ampere A1). The next steps are listed below.
 
 1. Live data adapters for every model input (gauges, discharge, DWD, Open-Meteo)
-2. Database schema and migrations
+2. Feature computation for the current time, sharing code with the training pipeline
 3. Forecast job that loads the trained model and writes 72 h forecasts with intervals
 4. `DatabaseProvider` and a feedback form in the dashboard
-5. Docker Compose setup, CI and deployment to the VM
+5. Deployment to the VM and HTTPS
+6. Live sensor at the jetty
 
 ## Working with Git
 

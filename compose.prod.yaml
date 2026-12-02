@@ -1,0 +1,75 @@
+# Additions for the server. Used together with compose.yaml:
+#
+#   COMPOSE_FILE=compose.yaml:compose.prod.yaml   (in .env on the server)
+#
+# Adds Caddy (HTTPS with automatic certificates) and a nightly database backup.
+# The server needs only compose.yaml, this file and .env, no repository.
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - dashboard
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  # Nightly pg_dump into the volume "backups", keeps 14 days.
+  # Copy the volume off the server regularly, see docs/betrieb.md.
+  backup:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGDATABASE: ${POSTGRES_DB:-neckar}
+      PGUSER: ${POSTGRES_SUPERUSER:-neckar_admin}
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          file=/backups/neckar_$$(date -u +%Y-%m-%d).dump
+          if pg_dump --format=custom --file="$$file.tmp" && mv "$$file.tmp" "$$file"; then
+            echo "backup written: $$file"
+          else
+            echo "backup FAILED" >&2
+            rm -f "$$file.tmp"
+          fi
+          find /backups -name 'neckar_*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+    volumes:
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+configs:
+  caddyfile:
+    content: |
+      {
+        email ${NECKAR_ACME_EMAIL:?set NECKAR_ACME_EMAIL in .env}
+      }
+      ${NECKAR_DOMAIN:?set NECKAR_DOMAIN in .env} {
+        encode zstd gzip
+        reverse_proxy dashboard:8050
+      }
+
+volumes:
+  caddy_data:
+  caddy_config:
+  backups:
