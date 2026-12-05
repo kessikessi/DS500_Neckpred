@@ -65,6 +65,8 @@ services:
     restart: unless-stopped
     environment:
       <<: *pipeline-env
+      NECKAR_GITHUB_REPO: ${NECKAR_GITHUB_REPO:-}
+      NECKAR_GITHUB_TOKEN: ${NECKAR_GITHUB_TOKEN:-}
     volumes:
       - models:/srv/models
     depends_on:
@@ -82,6 +84,7 @@ services:
       NECKAR_DB_NAME: ${POSTGRES_DB:-neckar}
       NECKAR_DB_USER: neckar_dashboard
       NECKAR_DB_PASSWORD: ${NECKAR_DASHBOARD_PASSWORD}
+      NECKAR_FEEDBACK_SALT: ${NECKAR_FEEDBACK_SALT:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

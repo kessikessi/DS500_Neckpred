@@ -12,4 +12,6 @@
 9,24,39,54 * * * *   predict
 # DWD publishes the hourly "recent" files once a day in the morning (UTC).
 41 9 * * *           ingest --only dwd_recent
+# New feedback from the dashboard as GitHub issues (needs NECKAR_GITHUB_* in .env).
+3,18,33,48 * * * *   notify-feedback
 0 * * * *            heartbeat
