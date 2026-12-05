@@ -8,7 +8,7 @@ Wie die Pipeline mit Datenbank und Dashboard lokal und auf dem Server läuft. Vo
 |---|---|
 | `db` | PostgreSQL 16, Daten im Volume `pgdata` |
 | `migrate` | läuft bei jedem Start einmal, legt Datenbankbenutzer an oder aktualisiert ihre Passwörter und spielt neue Migrationen aus `db/migrations/` ein |
-| `scheduler` | startet die Jobs aus `docker/schedule.txt` (Zeiten in UTC) |
+| `scheduler` | startet die Jobs aus `docker/schedule.txt` (Zeiten in UTC), unter anderem `ingest` alle 15 Minuten |
 | `dashboard` | Dash-Oberfläche, liest Prognosen und darf nur Feedback schreiben |
 | `caddy` | nur auf dem Server, HTTPS mit automatischem Zertifikat |
 | `backup` | nur auf dem Server, nächtlicher `pg_dump`, 14 Tage aufbewahrt |
@@ -93,6 +93,54 @@ docker compose logs -f scheduler              # Job-Ausgaben
 docker compose run --rm scheduler neckar status    # letzte Job-Läufe
 docker compose run --rm scheduler neckar heartbeat # Job von Hand starten
 ```
+
+## Datenquellen
+
+Der Job `ingest` läuft alle 15 Minuten (7, 22, 37 und 52 Minuten nach der vollen Stunde) und holt neue Werte aus drei Quellen. Jede Quelle ist ein eigener Eintrag in `ops.job_run` (`ingest_lubw`, `ingest_dwd`, `ingest_open_meteo`). Fällt eine aus, laufen die anderen weiter.
+
+| Quelle | Was | Woher | Takt beim Anbieter |
+|---|---|---|---|
+| LUBW-Pegel | Wasserstand und Abfluss von Kirchentellinsfurt, Horb, Oberndorf, Rottweil, Pfäffingen (Ammer), Tübingen (Steinlach) | Datei `js/hvz-data-peg-db.js` der Hochwasservorhersagezentrale, immer nur der neueste Wert | alle 15 Minuten |
+| DWD | Niederschlag und Lufttemperatur der Stationen 02074, 03278, 03402, 04931, 06275 | 10-Minuten-Dateien `now` auf opendata.dwd.de, zu Stundenwerten zusammengefasst | mehrmals pro Stunde |
+| DWD stündlich | dieselben Größen als offizielle Stundenwerte, etwa 500 Tage zurück | `hourly/.../recent` auf opendata.dwd.de, täglich um 09:41 UTC mit `ingest --only dwd_recent` | einmal am Tag |
+| Open-Meteo | Temperatur, Niederschlag, Niederschlagswahrscheinlichkeit für den Gitterpunkt Tübingen, 2 Tage zurück und 4 Tage voraus | api.open-meteo.com | stündlich |
+
+Welche Stationen abgefragt werden, steht in `core.station` (Migration `V002`). Eine neue Station kommt über eine neue Migration dazu, nicht über Code.
+
+Alle Zeiten werden in UTC gespeichert. Die LUBW liefert MEZ (ganzjährig UTC+1), das wird beim Einlesen umgerechnet.
+
+Nach jedem Lauf prüft `validate` die Werte der letzten drei Tage. Auffällige Werte landen in `core.quarantine` und verschwinden aus `core.observation`.
+
+| Regel | Markiert |
+|---|---|
+| `range` | Werte außerhalb der Grenzen in `core.variable` |
+| `spike` | einzelne Werte, die weiter als `max_step` von beiden Nachbarn abweichen und sofort zurückspringen. Ein echter Hochwasseranstieg bleibt stehen. |
+| `flatline` | Wasserstand oder Abfluss, der mindestens 48 Stunden exakt gleich bleibt |
+
+## Historische Daten laden (bootstrap)
+
+Live-Daten gibt es erst ab dem ersten `ingest`. Die Vergangenheit kommt aus den CSV-Dateien des Teams (`data/intermediate` und `data/moe_raw` im Repo). `neckar bootstrap` erkennt LUBW-Exporte, DWD-Stundentabellen und Open-Meteo-Exporte am Kopf der Datei. Der Lauf ist wiederholbar und schreibt beim zweiten Mal nur geänderte Werte.
+
+Auf dem eigenen Rechner im Repo-Ordner die Dateien auf den Server kopieren
+
+```bash
+ssh admin@<server> mkdir -p neckar/bootdata
+scp -r data/intermediate data/moe_raw admin@<server>:neckar/bootdata/
+```
+
+Auf dem Server in `~/neckar`
+
+```bash
+docker compose run --rm -v ~/neckar/bootdata:/bootdata scheduler neckar bootstrap /bootdata --since 2000-01-01
+```
+
+Das dauert einige Minuten und lädt rund 4 Millionen Werte. Danach einmal die DWD-Stundenwerte der letzten Monate nachholen, denn die Dateien im Repo enden am 01.08.2026
+
+```bash
+docker compose run --rm scheduler neckar ingest --only dwd_recent
+```
+
+Zwischen dem Ende der LUBW-Exporte (24. bis 26.11.2026) und dem ersten Live-Lauf bleibt eine Lücke. Wer sie schließen will, lädt die Messwerte der sechs Pegel für die letzten Wochen erneut als CSV bei der LUBW herunter und führt `bootstrap` mit diesen Dateien noch einmal aus.
 
 ## Zugang für die Betreuer
 

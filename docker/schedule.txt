@@ -4,8 +4,13 @@
 # followed by the arguments of `neckar`. Each job runs in its own process,
 # a job is skipped while its previous run is still going.
 #
-# Planned (added with the corresponding jobs):
-#   */15 * * * *   ingest      fetch new measurements from all sources
+# The HVZ publishes new gauge values every 15 minutes, a few minutes after the
+# quarter hour. Fetching at 7, 22, 37 and 52 catches each update once.
+#
+# Planned:
 #   5 * * * *      predict     hourly 72 h forecast with the active model
 
-*/15 * * * *   heartbeat
+7,22,37,52 * * * *   ingest
+# DWD publishes the hourly "recent" files once a day in the morning (UTC).
+41 9 * * *           ingest --only dwd_recent
+0 * * * *            heartbeat
