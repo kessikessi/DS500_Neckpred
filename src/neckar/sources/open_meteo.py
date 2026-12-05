@@ -2,7 +2,8 @@
 
 One grid point near Tuebingen, hourly temperature, precipitation and
 precipitation probability (the same variables as ``data/moe_raw/open_meteo.csv``)
-plus wind speed, direction and gusts in km/h for the dashboard.
+plus wind speed, direction and gusts in km/h, visibility in m and the WMO
+weather code for the dashboard (fog and thunderstorm hints).
 Each call also returns the last two days, which the model uses as a
 weather history. Times are requested in UTC.
 
@@ -25,6 +26,8 @@ VARIABLES = {
     "wind_speed_10m": "wind_speed",
     "wind_direction_10m": "wind_direction",
     "wind_gusts_10m": "wind_gusts",
+    "visibility": "visibility",
+    "weather_code": "weather_code",
 }
 
 

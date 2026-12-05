@@ -1,15 +1,23 @@
 // Neckar Pegel: loads /api/dashboard and fills the page. No framework, no build step.
 // All times from the API are UTC; they are shown in German local time.
+// Texts come from i18n.js (German or English), see T() below.
 "use strict";
 
 (() => {
   const TZ = "Europe/Berlin";
   const NS = "http://www.w3.org/2000/svg";
-  const fmtTime = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
-  const fmtDay = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "short" });
+  const T = (key, vars) => window.I18N.t(key, vars);
+  const API = (text) => window.I18N.api(text);
+  let fmtTime, fmtDay, fmtDate, fmtClock;
   const fmtHour = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, hour: "numeric", hourCycle: "h23" });
-  const fmtDate = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit" });
-  const fmtClock = new Intl.DateTimeFormat("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  function makeFormatters() {
+    const loc = window.I18N.locale;
+    fmtTime = new Intl.DateTimeFormat(loc, { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    fmtDay = new Intl.DateTimeFormat(loc, { timeZone: TZ, weekday: "short" });
+    fmtDate = new Intl.DateTimeFormat(loc, { timeZone: TZ, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    fmtClock = new Intl.DateTimeFormat(loc, { timeZone: TZ, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  }
+  makeFormatters();
   const localHour = (ms) => Number(fmtHour.formatToParts(ms).find((p) => p.type === "hour").value);
   const $ = (id) => document.getElementById(id);
   const MOBILE = window.matchMedia("(max-width: 720px)");
@@ -27,7 +35,7 @@
   // ---------------------------------------------------------------- helpers
   const isNum = (x) => typeof x === "number" && Number.isFinite(x);
   const num = (x, digits = 0) =>
-    !isNum(x) ? "–" : x.toLocaleString("de-DE", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+    !isNum(x) ? "–" : x.toLocaleString(window.I18N.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const NB = "\u00a0"; // keep number and unit on one line
   const cm = (x) => `${num(x)}${NB}cm`;
   const time = (iso) => fmtTime.format(new Date(iso));
@@ -36,22 +44,20 @@
 
   function ago(iso) {
     const m = minutesAgo(iso);
-    if (m < 1) return "gerade eben";
-    if (m < 60) return `vor ${m} Min.`;
+    if (m < 1) return T("ago.now");
+    if (m < 60) return T("ago.min", { n: m });
     const h = Math.floor(m / 60);
-    if (h < 48) return `vor ${h} Std.`;
-    return `vor ${Math.floor(h / 24)} Tagen`;
+    if (h < 48) return T("ago.h", { n: h });
+    return T("ago.d", { n: Math.floor(h / 24) });
   }
 
   function compass(deg) {
-    const names = ["Nord", "Nordost", "Ost", "Südost", "Süd", "Südwest", "West", "Nordwest"];
+    const names = T("compass");
     return names[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
   }
 
-  function trendText(t) {
-    if (!t) return "keine Daten";
-    return `${t.arrow} ${t.text}, ${signed(t.change)} cm`;
-  }
+  const clock = (iso) => T("clock", { time: time(iso) });
+  const trendWord = (t) => (t ? `${t.arrow} ${API(t.text)}` : "");
 
   function el(tag, attrs = {}, text) {
     const node = document.createElement(tag);
@@ -120,18 +126,18 @@
       p.append(icon(kind === "info" ? "info" : "warn"), body);
       box.append(p);
     };
-    if (state.error) add("error", "Verbindung gestört.", `${state.error} Wir versuchen es gleich noch einmal.`);
+    if (state.error) add("error", T("alert.offline.title"), T("alert.offline.text", { error: T(state.error) }));
     if (!d) return;
-    if (d.is_placeholder) add("info", "Testbetrieb.", "Die Seite zeigt künstliche Beispieldaten, keine echten Messwerte.");
-    if (!d.current) add("error", "Keine Messwerte.", "Für den Pegel Kirchentellinsfurt liegen gerade keine Messwerte vor.");
-    else if (d.current.stale) add("warn", "Veralteter Messwert.", `Der letzte Wert ist ${ago(d.current.time)} eingegangen. Die Ampel kann falsch sein.`);
-    if (!d.forecast) add("warn", "", "Gerade liegt keine Vorhersage vor.");
-    else if (d.forecast.stale) add("warn", "Veraltete Vorhersage.", `Sie wurde zuletzt ${ago(d.forecast.issued_at)} berechnet.`);
+    if (d.is_placeholder) add("info", T("alert.test.title"), T("alert.test.text"));
+    if (!d.current) add("error", T("alert.nodata.title"), T("alert.nodata.text"));
+    else if (d.current.stale) add("warn", T("alert.stale.title"), T("alert.stale.text", { ago: ago(d.current.time) }));
+    if (!d.forecast) add("warn", "", T("alert.noforecast"));
+    else if (d.forecast.stale) add("warn", T("alert.oldforecast.title"), T("alert.oldforecast.text", { ago: ago(d.forecast.issued_at) }));
     const risk = forecastRisk(d);
     if (risk) {
-      const limit = risk.side === "high" ? `die Obergrenze (${cm(d.thresholds.high_cm)})` : `die Untergrenze (${cm(d.thresholds.low_cm)})`;
-      if (risk.kind === "warn") add("warn", "Achtung.", `Laut Vorhersage ist gegen ${time(risk.time)} Uhr ${limit} erreicht.`);
-      else add("info", "Im Blick behalten.", `Im Rahmen der üblichen Schwankung könnte bis ${time(risk.time)} Uhr ${limit} erreicht werden.`);
+      const limit = risk.side === "high" ? T("alert.limit.high", { value: cm(d.thresholds.high_cm) }) : T("alert.limit.low", { value: cm(d.thresholds.low_cm) });
+      if (risk.kind === "warn") add("warn", T("alert.risk.warn.title"), T("alert.risk.warn.text", { time: clock(risk.time), limit }));
+      else add("info", T("alert.risk.info.title"), T("alert.risk.info.text", { time: clock(risk.time), limit }));
     }
   }
 
@@ -144,7 +150,7 @@
     renderScale(t, c ? c.level_cm : null);
     if (!c) {
       card.dataset.status = "loading";
-      $("status-label").textContent = "Keine Messwerte";
+      $("status-label").textContent = T("status.nodata");
       $("level").textContent = "–";
       $("status-detail").textContent = "";
       renderDistances(null, t);
@@ -152,10 +158,10 @@
     }
     card.dataset.status = c.status.key;
     $("badge-path").setAttribute("d", BADGES[c.status.key] || BADGES.loading);
-    $("status-label").textContent = c.status.label;
-    $("status-detail").textContent = c.status.detail;
+    $("status-label").textContent = API(c.status.label);
+    $("status-detail").textContent = API(c.status.detail);
     $("level").textContent = num(c.level_cm);
-    $("hero-trend").textContent = c.trend ? `${c.trend.arrow} ${c.trend.text}` : "";
+    $("hero-trend").textContent = trendWord(c.trend);
     $("trend").textContent = c.trend ? `${signed(c.trend.change)}${NB}cm` : "–";
     $("discharge").textContent = isNum(c.discharge_m3s) ? `${num(c.discharge_m3s, 1)}${NB}m³/s` : "–";
     renderDistances(c.level_cm, t);
@@ -166,18 +172,18 @@
       const box = $(id);
       const [label, value_, sub] = box.children;
       const limit = side === "low" ? t.low_cm : t.high_cm;
-      const name = side === "low" ? "Untergrenze" : "Obergrenze";
+      const name = side === "low" ? T("limit.low") : T("limit.high");
       if (!isNum(value)) {
         box.removeAttribute("data-state");
-        label.textContent = side === "low" ? "Puffer nach unten" : "Puffer nach oben"; value_.textContent = "–"; sub.textContent = `${name} ${cm(limit)}`;
+        label.textContent = side === "low" ? T("dist.down") : T("dist.up"); value_.textContent = "–"; sub.textContent = `${name} ${cm(limit)}`;
         return;
       }
       box.dataset.state = distState(value);
       if (value < 0) {
-        label.textContent = side === "low" ? "Unter der Untergrenze" : "Über der Obergrenze";
+        label.textContent = side === "low" ? T("dist.under") : T("dist.over");
         value_.textContent = cm(-value);
       } else {
-        label.textContent = side === "low" ? "Puffer nach unten" : "Puffer nach oben";
+        label.textContent = side === "low" ? T("dist.down") : T("dist.up");
         value_.textContent = cm(value);
       }
       sub.textContent = `${name} ${cm(limit)}`;
@@ -214,9 +220,9 @@
     ticks.replaceChildren(
       el("span", { class: "num", style: `left:${pct(t.low_cm)}%` }, num(t.low_cm)),
       el("span", { class: "num", style: `left:${pct(t.high_cm)}%` }, num(t.high_cm)),
-      el("span", { class: "zone", style: `left:${pct((lo + t.low_cm) / 2)}%` }, "zu niedrig"),
-      el("span", { class: "zone", style: `left:${pct((t.low_cm + t.high_cm) / 2)}%` }, "ruderbar"),
-      el("span", { class: "zone", style: `left:${pct((t.high_cm + hi) / 2)}%` }, "zu hoch"),
+      el("span", { class: "zone", style: `left:${pct((lo + t.low_cm) / 2)}%` }, T("zone.low")),
+      el("span", { class: "zone", style: `left:${pct((t.low_cm + t.high_cm) / 2)}%` }, T("zone.ok")),
+      el("span", { class: "zone", style: `left:${pct((t.high_cm + hi) / 2)}%` }, T("zone.high")),
     );
     const marker = $("scale-marker");
     marker.style.display = isNum(level) ? "block" : "none";
@@ -228,13 +234,11 @@
     const box = $("fresh");
     if (!d || !d.current) {
       box.dataset.state = "old";
-      $("fresh-text").textContent = state.error ? "Keine Verbindung" : "Kein aktueller Messwert";
+      $("fresh-text").textContent = state.error ? T("fresh.offline") : T("fresh.none");
       return;
     }
     box.dataset.state = d.current.stale || state.error ? "old" : "ok";
-    $("fresh-text").textContent = MOBILE.matches
-      ? `${time(d.current.time)} Uhr · ${ago(d.current.time)}`
-      : `Messwert von ${time(d.current.time)} Uhr · ${ago(d.current.time)}`;
+    $("fresh-text").textContent = T(MOBILE.matches ? "fresh.short" : "fresh.long", { time: time(d.current.time), ago: ago(d.current.time) });
   }
 
   function renderSummary() {
@@ -242,13 +246,13 @@
     const box = $("chart-summary");
     if (!d.current) { box.textContent = ""; return; }
     const { low, high } = distances(d.current.level_cm, d.thresholds);
-    const span = state.hours === 72 ? "3 Tage" : `${state.hours} Stunden`;
+    const span = state.hours === 72 ? T("summary.span.3d") : T("summary.span.h", { n: state.hours });
     const ahead = d.forecast && d.forecast.leads.length ? Math.max(...d.forecast.leads.map((l) => l.hours)) : 0;
-    box.textContent = ahead ? `Gemessen in den letzten ${span}, erwartet für die nächsten ${ahead} Stunden.` : `Gemessen in den letzten ${span}.`;
-    const parts = [`Jetzt ${cm(d.current.level_cm)}.`];
-    if (low >= 0 && high >= 0) parts.push(`${cm(low)} über der Untergrenze, ${cm(high)} unter der Obergrenze.`);
-    else if (low < 0) parts.push(`${cm(-low)} unter der Untergrenze.`);
-    else parts.push(`${cm(-high)} über der Obergrenze.`);
+    box.textContent = ahead ? T("summary.with", { span, ahead }) : T("summary.without", { span });
+    const parts = [T("summary.now", { value: cm(d.current.level_cm) })];
+    if (low >= 0 && high >= 0) parts.push(T("summary.between", { low: cm(low), high: cm(high) }));
+    else if (low < 0) parts.push(T("summary.below", { value: cm(-low) }));
+    else parts.push(T("summary.above", { value: cm(-high) }));
     state.summary = parts.join(" ");
   }
 
@@ -263,7 +267,7 @@
     const nowMs = d.current ? Date.parse(d.current.time) : Date.parse(d.generated_at);
     const start = nowMs - state.hours * 3600e3;
     const hist = d.history.filter((p) => Date.parse(p.time) >= start && isNum(p.level_cm));
-    if (!hist.length && !fc.length) { box.append(el("p", { class: "chart-empty" }, "Für diesen Zeitraum liegen keine Daten vor.")); return; }
+    if (!hist.length && !fc.length) { box.append(el("p", { class: "chart-empty" }, T("chart.empty"))); return; }
 
     const mobile = MOBILE.matches;
     const width = Math.max(300, box.clientWidth);
@@ -285,7 +289,7 @@
     const clampY = (v) => Math.min(plotB, Math.max(m.top, y(v)));
 
     const root = svg("svg", { class: "plot", viewBox: `0 0 ${width} ${height}`, role: "img",
-      "aria-label": `Wasserstand der letzten ${state.hours} Stunden und Vorhersage. ${state.summary || ""}` });
+      "aria-label": T("chart.aria", { n: state.hours, summary: state.summary || "" }) });
     const defs = svg("defs");
     const clip = svg("clipPath", { id: "plot-area" });
     clip.append(svg("rect", { x: m.left, y: m.top, width: plotR - m.left, height: plotB - m.top, rx: 8 }));
@@ -315,7 +319,7 @@
     }
 
     // Limit lines with labels, or arrows at the edge if a limit is off the chart
-    const limits = [[t.high_cm, "Obergrenze", "high"], [t.low_cm, "Untergrenze", "low"]];
+    const limits = [[t.high_cm, T("limit.high"), "high"], [t.low_cm, T("limit.low"), "low"]];
     for (const [v, label, side] of limits) {
       if (v >= yMin && v <= yMax) {
         root.append(svg("line", { x1: m.left, x2: plotR, y1: y(v), y2: y(v), style: "stroke: var(--stop-light)", "stroke-width": 1, "stroke-opacity": 0.8 }));
@@ -325,7 +329,7 @@
         const dist = Math.abs(v - d.current.level_cm);
         const ty = side === "high" ? m.top + 12 : plotB - 6;
         root.append(svg("text", { x: m.left + 6, y: ty, class: "edge-label halo" },
-          `${side === "high" ? "↑" : "↓"} ${label} ${cm(v)}, ${cm(dist)} entfernt`));
+          T("chart.edge", { arrow: side === "high" ? "↑" : "↓", label, value: cm(v), dist: cm(dist) })));
       }
     }
 
@@ -376,7 +380,7 @@
     const nx = x(nowMs);
     root.append(svg("line", { x1: nx, x2: nx, y1: m.top, y2: plotB, style: "stroke: var(--faint)", "stroke-dasharray": "2 3" }));
     root.append(svg("rect", { x: nx - 20, y: plotB + 5, width: 40, height: 18, rx: 9, class: "now-pill" }));
-    root.append(svg("text", { x: nx, y: plotB + 18, "text-anchor": "middle", class: "now-pill-text" }, "jetzt"));
+    root.append(svg("text", { x: nx, y: plotB + 18, "text-anchor": "middle", class: "now-pill-text" }, T("chart.now")));
     if (d.current) {
       const lv = d.current.level_cm;
       // Distance arrows from the current level to both limits (only for limits on the chart)
@@ -391,7 +395,7 @@
           root.append(svg("path", { d: `M${ax - 4},${y2 - dir * 8} L${ax},${y2 - dir * 1} L${ax + 4},${y2 - dir * 8}`, fill: "none", style: "stroke: var(--navy)", "stroke-width": 1.5, "stroke-linejoin": "round" }));
         }
         const dist = side === "high" ? v - lv : lv - v;
-        const word = dist >= 0 ? (side === "high" ? "bis Obergrenze" : "bis Untergrenze") : (side === "high" ? "über Obergrenze" : "unter Untergrenze");
+        const word = dist >= 0 ? (side === "high" ? T("chart.to.high") : T("chart.to.low")) : (side === "high" ? T("chart.over.high") : T("chart.under.low"));
         // Close to the limit the label goes beyond the limit line, so it does not cover the measured line.
         const ly = gap >= 44 ? (y1 + y2) / 2 + 4 : side === "high" ? Math.min(y1, y2) - 8 : Math.max(y1, y2) + 16;
         const label = svg("text", { x: ax - 8, y: ly, "text-anchor": "end", class: "dist-label halo" });
@@ -409,7 +413,7 @@
     const dot = svg("circle", { r: 4.5, style: "fill: var(--card); stroke: var(--ink)", "stroke-width": 2, visibility: "hidden" });
     root.append(cursor, dot);
     const tip = el("div", { class: "tooltip", hidden: "" });
-    const all = [...hist.map((p) => ({ ...p, kind: "gemessen" })), ...fc.map((p) => ({ ...p, kind: "Vorhersage" }))];
+    const all = [...hist.map((p) => ({ ...p, kind: T("tip.measured") })), ...fc.map((p) => ({ ...p, kind: T("tip.forecast") }))];
     const hide = () => { cursor.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); tip.hidden = true; };
     root.addEventListener("pointermove", (ev) => {
       const r = root.getBoundingClientRect();
@@ -422,12 +426,12 @@
       dot.setAttribute("cx", px2); dot.setAttribute("cy", py); dot.setAttribute("visibility", "visible");
       const dist = distances(p.level_cm, t);
       const nearest = dist.high < dist.low
-        ? (dist.high >= 0 ? `${cm(dist.high)} bis Obergrenze` : `${cm(-dist.high)} über Obergrenze`)
-        : (dist.low >= 0 ? `${cm(dist.low)} bis Untergrenze` : `${cm(-dist.low)} unter Untergrenze`);
+        ? (dist.high >= 0 ? `${cm(dist.high)} ${T("chart.to.high")}` : `${cm(-dist.high)} ${T("chart.over.high")}`)
+        : (dist.low >= 0 ? `${cm(dist.low)} ${T("chart.to.low")}` : `${cm(-dist.low)} ${T("chart.under.low")}`);
       tip.replaceChildren();
       tip.append(el("b", {}, cm(p.level_cm)), document.createTextNode(` ${p.kind}`), el("br"),
-        document.createTextNode(`${fmtDate.format(new Date(p.time))} Uhr`), el("br"),
-        document.createTextNode(isNum(p.lower_cm) ? `Spanne ${num(p.lower_cm)} bis ${cm(p.upper_cm)} · ${nearest}` : nearest));
+        document.createTextNode(T("clock", { time: fmtDate.format(new Date(p.time)) })), el("br"),
+        document.createTextNode(isNum(p.lower_cm) ? `${T("tip.range", { low: num(p.lower_cm), high: cm(p.upper_cm) })} · ${nearest}` : nearest));
       const xPct = Math.min(82, Math.max(18, (px2 / width) * 100));
       tip.style.left = `${xPct}%`;
       tip.style.top = `${(py / height) * r.height}px`;
@@ -464,10 +468,10 @@
     for (const l of leads) {
       const tile = el("div", { class: "lead", "data-status": l.status });
       tile.append(
-        el("span", { class: "when" }, `in ${l.hours} ${l.hours === 1 ? "Stunde" : "Stunden"} · ${time(l.time)} Uhr`),
+        el("span", { class: "when" }, T(l.hours === 1 ? "leads.when.1" : "leads.when.n", { n: l.hours, time: clock(l.time) })),
         el("span", { class: "value" }, cm(l.level_cm)),
-        el("span", { class: "delta" }, isNum(now) ? `${signed(l.level_cm - now)} cm gegenüber jetzt` : ""),
-        el("span", { class: "range" }, isNum(l.lower_cm) ? `wahrscheinlich ${num(l.lower_cm)} bis ${cm(l.upper_cm)}` : ""),
+        el("span", { class: "delta" }, isNum(now) ? T("leads.delta", { delta: signed(l.level_cm - now) }) : ""),
+        el("span", { class: "range" }, isNum(l.lower_cm) ? T("leads.range", { low: num(l.lower_cm), high: cm(l.upper_cm) }) : ""),
       );
       const sc = scaleOf(d.thresholds);
       const mini = el("div", { class: "mini", "aria-hidden": "true" });
@@ -484,36 +488,39 @@
       tile.append(mini);
       box.append(tile);
     }
-    if (!leads.length) box.append(el("p", { class: "muted" }, "Gerade liegt keine Vorhersage vor."));
+    if (!leads.length) box.append(el("p", { class: "muted" }, T("leads.none")));
     const maxLead = Math.max(0, ...leads.map((l) => l.hours));
     $("leads-note").textContent = d.forecast && maxLead < 24
-      ? "Vorhersagen bis 24 Stunden und weiter kommen mit dem trainierten Modell. Bis dahin wird der aktuelle Wert fortgeschrieben."
+      ? T("leads.note")
       : "";
     const tag = $("model-tag");
     tag.hidden = !d.forecast;
-    if (d.forecast) tag.textContent = d.forecast.model === "persistence" ? "Übergangsmodell" : `Modell ${d.forecast.model}`;
-    $("faq-model").textContent = `${d.forecast && d.forecast.note ? d.forecast.note + " " : ""}Die Vorhersage wird alle 15 Minuten neu berechnet. Das Band um die Linie zeigt, in welchem Bereich der Wasserstand in 9 von 10 Fällen liegt.`;
+    if (d.forecast) tag.textContent = d.forecast.model === "persistence" ? T("model.persistence.tag") : T("model.tag", { name: d.forecast.model });
+    const note = d.forecast && d.forecast.note ? (d.forecast.model === "persistence" ? T("model.persistence") : API(d.forecast.note)) : "";
+    $("faq-model").textContent = `${note ? note + " " : ""}${T("faq.model.a")}`;
   }
 
   // ----------------------------------------------------------------- weather
   function renderWeather() {
     const w = state.data.weather;
-    if (!w) { $("w-source").textContent = "Noch keine Wetterdaten."; return; }
+    if (!w) { $("w-source").textContent = T("weather.none"); return; }
     $("w-temp").textContent = isNum(w.temperature_c) ? `${num(w.temperature_c, 1)} °C` : "–";
-    $("w-temp-sub").textContent = "Lufttemperatur";
+    $("w-temp-sub").textContent = isNum(w.visibility_m)
+      ? T("weather.visibility", { value: w.visibility_m >= 1000 ? `${num(w.visibility_m / 1000, w.visibility_m < 10000 ? 1 : 0)}${NB}km` : `${num(w.visibility_m)}${NB}m` })
+      : T("weather.temp.sub");
     $("w-rain").textContent = isNum(w.rain_3h_mm) ? `${num(w.rain_3h_mm, 1)} mm` : "–";
-    $("w-prob").textContent = isNum(w.rain_probability_pct) ? `${num(w.rain_probability_pct)} % Chance` : "";
+    $("w-prob").textContent = isNum(w.rain_probability_pct) ? T("weather.chance", { n: num(w.rain_probability_pct) }) : "";
     $("w-wind").textContent = isNum(w.wind_kmh) ? `${num(w.wind_kmh)}${NB}km/h` : "–";
-    $("w-gusts").textContent = [isNum(w.wind_direction_deg) ? `aus ${compass(w.wind_direction_deg)}` : "",
-      isNum(w.gusts_kmh) ? `Böen${NB}${num(w.gusts_kmh)}${NB}km/h` : ""].filter(Boolean).join(" · ");
+    $("w-gusts").textContent = [isNum(w.wind_direction_deg) ? T("weather.from", { dir: compass(w.wind_direction_deg) }) : "",
+      isNum(w.gusts_kmh) ? T("weather.gusts", { value: `${num(w.gusts_kmh)}${NB}km/h` }) : ""].filter(Boolean).join(" · ");
     const arrow = $("w-arrow");
     arrow.style.visibility = isNum(w.wind_direction_deg) ? "visible" : "hidden";
     // The arrow points where the wind blows to (opposite of where it comes from).
     if (isNum(w.wind_direction_deg)) arrow.style.transform = `rotate(${(w.wind_direction_deg + 180) % 360}deg)`;
-    $("w-source").textContent = `Quelle: Open-Meteo, Vorhersage von ${time(w.issued_at)} Uhr`;
+    $("w-source").textContent = T("weather.issued", { time: clock(w.issued_at) });
   }
 
-  const MOUTHS = { "lubw:tuebingen-steinlach": "Pegel Tübingen, mündet in Tübingen", "lubw:pfaeffingen": "Pegel Pfäffingen, mündet in Lustnau" };
+  const MOUTHS = { "lubw:tuebingen-steinlach": "up.mouth.steinlach", "lubw:pfaeffingen": "up.mouth.ammer" };
 
   // ---------------------------------------------------------------- upstream
   function renderUpstream() {
@@ -531,15 +538,15 @@
       if (s.kind !== "tributary" && isNum(s.level_cm)) parts.push(cm(s.level_cm));
       if (isNum(s.discharge_m3s)) parts.push(`${num(s.discharge_m3s, 1)}${NB}m³/s`);
       const name = s.kind === "tributary" ? `+ ${s.name}` : s.name;
-      let trend = "keine aktuellen Daten";
+      let trend = T("up.nodata");
       if (s.time && minutesAgo(s.time) > 180) trend = `Stand ${time(s.time)} Uhr`;
-      else if (s.time) trend = s.kind === "tributary" ? (MOUTHS[s.station_id] || "Zufluss") : s.trend ? `${s.trend.arrow} ${s.trend.text}` : "Tendenz unbekannt";
+      else if (s.time) trend = s.kind === "tributary" ? T(MOUTHS[s.station_id] || "up.tributary") : s.trend ? trendWord(s.trend) : T("trend.unknown");
       item(s.kind, name, parts.join(" · ") || "–", trend, s.trend && s.trend.text === "steigend" ? "up" : "");
     }
     const c = d.current;
     item("target", "Kirchentellinsfurt",
       c ? [cm(c.level_cm), isNum(c.discharge_m3s) ? `${num(c.discharge_m3s, 1)}${NB}m³/s` : ""].filter(Boolean).join(" · ") : "–",
-      "Pegel für diese Seite");
+      T("up.target"));
   }
 
 
@@ -631,7 +638,7 @@
     const [jla, jlo] = geoData.jetty;
     const jx = X(jlo), jy = Y(jla);
     g.append(svg("rect", { x: jx - 5.5, y: jy - 5.5, width: 11, height: 11, rx: 2, transform: `rotate(45 ${jx} ${jy})`, class: "geo-pin geo-jetty" }));
-    const jt = svg("text", { x: mobile ? jx + 6 : jx + 2, y: jy + (mobile ? 20 : 22), "text-anchor": mobile ? "start" : "middle", class: "geo-jetty-label" }, mobile ? "Steg" : "Steg Lustnau");
+    const jt = svg("text", { x: mobile ? jx + 6 : jx + 2, y: jy + (mobile ? 20 : 22), "text-anchor": mobile ? "start" : "middle", class: "geo-jetty-label" }, mobile ? T("map.jetty.short") : T("map.jetty"));
     g.append(jt);
     chip(jt, "geo-jetty-chip");
 
@@ -664,7 +671,7 @@
     const sx = W - 16 - km10, sy = H - 24;
     g.append(svg("path", { d: `M${sx},${sy - 4} V${sy} H${sx + km10} V${sy - 4}`, class: "geo-scale" }));
     g.append(svg("text", { x: sx + km10 / 2, y: sy - 7, "text-anchor": "middle", class: "geo-small" }, "10 km"));
-    g.append(svg("text", { x: W - 8, y: H - 8, "text-anchor": "end", class: "geo-attr" }, geoData.attribution));
+    g.append(svg("text", { x: W - 8, y: H - 8, "text-anchor": "end", class: "geo-attr" }, T("map.attr")));
 
   }
 
@@ -673,16 +680,17 @@
     try {
       const res = await fetch("/api/dashboard", { cache: "no-store" });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Daten können gerade nicht geladen werden.");
+      if (!res.ok) throw new Error("alert.loadfail");
       state.data = body;
       state.error = null;
       renderAll();
-      $("updated").textContent = `Seite aktualisiert um ${fmtClock.format(new Date())} Uhr. Neue Werte werden automatisch geladen.`;
+      state.updated = new Date();
+      renderUpdated();
     } catch (err) {
-      state.error = err instanceof TypeError ? "Der Server ist nicht erreichbar." : err.message;
+      state.error = err instanceof TypeError ? "alert.unreachable" : "alert.loadfail";
       renderAlerts();
       renderFresh();
-      if (!state.data) { renderChartEmpty(); $("status-label").textContent = "Keine Daten"; }
+      if (!state.data) { renderChartEmpty(); $("status-label").textContent = T("status.nodata2"); }
     } finally {
       $("main").classList.remove("is-loading");
       clearTimeout(state.timer);
@@ -691,10 +699,75 @@
   }
 
   function renderChartEmpty() {
-    $("chart").replaceChildren(el("p", { class: "chart-empty" }, "Daten können gerade nicht geladen werden."));
+    $("chart").replaceChildren(el("p", { class: "chart-empty" }, T("alert.loadfail")));
+  }
+
+  // --------------------------------------------------------------- warnings
+  const WARN_ICONS = {
+    fog: "M4 9h16M3 13h18M5 17h14M8 5h8",
+    thunderstorm: "M7 15a4 4 0 0 1 .6-7.9A5.5 5.5 0 0 1 18 8.5a3.5 3.5 0 0 1-.5 6.5M12.5 12l-2.5 4h3.5l-2 4",
+    gusts: "M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7",
+    official: "M12 4 2.5 20h19L12 4zM12 10v4.5M12 17.5v.5",
+  };
+  function warnIcon(w) {
+    let kind = w.kind;
+    if (kind === "official") {
+      const c = w.event_code;
+      if (c === 59) kind = "fog";
+      else if ((c >= 31 && c <= 49) || (c >= 90 && c <= 96)) kind = "thunderstorm";
+      else if ((c >= 51 && c <= 58) || (c >= 74 && c <= 77)) kind = "gusts";
+    }
+    const s = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
+    s.append(svg("path", { d: WARN_ICONS[kind] || WARN_ICONS.official }));
+    return s;
+  }
+  const pick = (texts) => (texts ? texts[window.I18N.lang] || texts.de || "" : "");
+  const when = (iso) => T("clock", { time: fmtDate.format(new Date(iso)) });
+
+  function renderWarnings() {
+    const box = $("warnings");
+    const list = (state.data && state.data.warnings) || [];
+    box.replaceChildren();
+    box.hidden = !list.length;
+    for (const w of list) {
+      const card = el("article", { class: "warning", "data-level": w.level || "minor" });
+      const body = el("div", { class: "warning-body" });
+      const level = el("p", { class: "warning-level" }, T(`warn.level.${w.level}`) === `warn.level.${w.level}` ? T("warn.level.minor") : T(`warn.level.${w.level}`));
+      let title, meta, text, extra = "";
+      if (w.kind === "official") {
+        title = pick(w.headline) || pick(w.event);
+        meta = w.onset && w.expires ? T("warn.window", { from: when(w.onset), to: when(w.expires) })
+          : w.expires ? T("warn.until", { to: when(w.expires) }) : w.onset ? T("warn.from", { from: when(w.onset) }) : "";
+        text = pick(w.description);
+        extra = pick(w.instruction);
+      } else {
+        title = T(`warn.${w.kind}.${w.level}`);
+        meta = "";
+        const value = w.kind === "fog" ? `${num(w.visibility_m)}${NB}m` : w.kind === "gusts" ? `${num(w.gusts_kmh)}${NB}km/h` : "";
+        text = T(`warn.${w.kind}.text`, { time: clock(w.time), value });
+      }
+      body.append(level, el("h3", { class: "warning-title" }, title));
+      if (meta) body.append(el("p", { class: "warning-meta" }, meta));
+      if (text) body.append(el("p", { class: "warning-text" }, text));
+      if (extra) {
+        const det = el("details", { class: "warning-more" });
+        det.append(el("summary", {}, T("warn.more")), el("p", {}, extra));
+        body.append(det);
+      }
+      body.append(el("p", { class: "warning-source" }, w.kind === "official" ? T("warn.official") : T("warn.forecastHint")));
+      const ic = el("div", { class: "warning-icon" });
+      ic.append(warnIcon(w));
+      card.append(ic, body);
+      box.append(card);
+    }
+  }
+
+  function renderUpdated() {
+    if (state.updated) $("updated").textContent = T("footer.updated", { time: fmtClock.format(state.updated) });
   }
 
   function renderAll() {
+    renderWarnings();
     renderAlerts();
     renderFresh();
     renderStatus();
@@ -730,10 +803,10 @@
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault();
       result.className = "fb-result";
-      if (!category.value) { category.setAttribute("aria-invalid", "true"); result.textContent = "Bitte eine Kategorie wählen."; result.classList.add("error"); category.focus(); return; }
-      if (comment.value.trim().length < 3) { comment.setAttribute("aria-invalid", "true"); result.textContent = "Bitte beschreibt kurz, was nicht stimmt."; result.classList.add("error"); comment.focus(); return; }
+      if (!category.value) { category.setAttribute("aria-invalid", "true"); result.textContent = T("fb.err.category"); result.classList.add("error"); category.focus(); return; }
+      if (comment.value.trim().length < 3) { comment.setAttribute("aria-invalid", "true"); result.textContent = T("fb.err.comment"); result.classList.add("error"); comment.focus(); return; }
       submit.disabled = true;
-      submit.textContent = "Wird gesendet …";
+      submit.textContent = T("fb.sending");
       const d = state.data;
       const payload = {
         category: category.value,
@@ -747,17 +820,35 @@
       try {
         const res = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
         const body = await res.json().catch(() => ({}));
-        result.textContent = body.message || "Die Meldung konnte gerade nicht gesendet werden.";
+        result.textContent = body.message ? API(body.message) : T("fb.err.send");
         if (res.ok && body.ok) { form.reset(); $("fb-count").textContent = "0 / 2000"; }
         else result.classList.add("error");
       } catch (e) {
-        result.textContent = "Die Meldung konnte gerade nicht gesendet werden. Bitte später erneut versuchen.";
+        result.textContent = T("fb.err.send");
         result.classList.add("error");
       } finally {
         submit.disabled = false;
-        submit.textContent = "Absenden";
+        submit.textContent = T("fb.submit");
       }
     });
+  }
+
+  function setupLanguage() {
+    const btn = $("lang-toggle");
+    const refresh = () => {
+      window.I18N.apply();
+      btn.setAttribute("lang", window.I18N.lang === "de" ? "en" : "de");
+      btn.textContent = T(MOBILE.matches ? "lang.switch.short" : "lang.switch");
+      makeFormatters();
+      document.documentElement.classList.remove("i18n-pending");
+      if (state.data) { renderAll(); renderUpdated(); } else { renderAlerts(); renderFresh(); }
+      const theme = $("theme-toggle");
+      const dark = document.documentElement.getAttribute("data-theme") === "dark";
+      theme.setAttribute("aria-label", dark ? T("theme.light") : T("theme.dark"));
+      theme.title = dark ? T("theme.light.short") : T("theme.dark.short");
+    };
+    btn.addEventListener("click", () => { window.I18N.set(window.I18N.lang === "de" ? "en" : "de"); refresh(); });
+    refresh();
   }
 
   function setupTheme() {
@@ -766,8 +857,8 @@
     const sync = () => {
       const dark = root.getAttribute("data-theme") === "dark";
       btn.setAttribute("aria-pressed", String(dark));
-      btn.setAttribute("aria-label", dark ? "Helle Darstellung einschalten" : "Dunkle Darstellung einschalten");
-      btn.title = dark ? "Hell" : "Dunkel";
+      btn.setAttribute("aria-label", dark ? T("theme.light") : T("theme.dark"));
+      btn.title = dark ? T("theme.light.short") : T("theme.dark.short");
     };
     btn.addEventListener("click", () => {
       const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
@@ -798,6 +889,7 @@
     syncView(state.view);
     setupFeedback();
     setupTheme();
+    setupLanguage();
     loadGeo();
     let resizeTimer = null;
     window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.data) { renderChart(); renderGeoMap(state.data); } }, 150); });

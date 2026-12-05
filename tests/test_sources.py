@@ -15,6 +15,7 @@ import psycopg
 import pytest
 
 from neckar.jobs import bootstrap, ingest
+from neckar.sources import dwd_alerts
 from neckar.sources import dwd, lubw, open_meteo
 from neckar.sources.base import ForecastValue, Observation, SourceResult
 from neckar.validation import run_checks
@@ -184,6 +185,8 @@ def test_ingest_writes_once_and_records_failures(database):
             raise RuntimeError("DWD down")
         if name == "lubw":
             return SourceResult(observations=[_obs("lubw:kirchentellinsfurt", "water_level", 10, 115)])
+        if name == "dwd_alerts":
+            return SourceResult(alerts=dwd_alerts.parse_cap(CAP_FOG, {808416041}), alert_cells=(808416041,))
         issued = datetime(2026, 12, 5, 10, tzinfo=UTC)
         return SourceResult(forecasts=[ForecastValue("om:tuebingen", "precipitation", issued, issued, 0.1, "test")])
 
@@ -198,6 +201,7 @@ def test_ingest_writes_once_and_records_failures(database):
         ("ingest_lubw", "success", 1),
         ("ingest_dwd", "failed", None),
         ("ingest_open_meteo", "success", 1),
+        ("ingest_dwd_alerts", "success", 1),
         ("ingest_lubw", "success", 0),  # same value again writes nothing
     ]
     assert n_obs == 1
@@ -254,3 +258,82 @@ def test_dwd_recent_hourly_product():
     )
     assert sorted((o.variable, o.time.hour, o.value) for o in obs) == [("precipitation", 8, 0.3), ("temperature_air", 8, 2.5)]
     assert {o.source for o in obs} == {"dwd_hourly_recent"}
+
+
+CAP_FOG = """<?xml version="1.0" encoding="UTF-8"?>
+<alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+  <identifier>2.49.0.0.276.0.DWD.PVW.1796500000000.abc.MUL</identifier>
+  <sender>opendata@dwd.de</sender>
+  <sent>2026-12-05T19:00:00+01:00</sent>
+  <status>Actual</status>
+  <msgType>Alert</msgType>
+  <scope>Public</scope>
+  <info>
+    <language>de-DE</language>
+    <category>Met</category>
+    <event>NEBEL</event>
+    <responseType>Prepare</responseType>
+    <urgency>Immediate</urgency>
+    <severity>Moderate</severity>
+    <certainty>Likely</certainty>
+    <eventCode><valueName>II</valueName><value>59</value></eventCode>
+    <effective>2026-12-05T19:00:00+01:00</effective>
+    <onset>2026-12-05T20:00:00+01:00</onset>
+    <expires>2026-12-06T10:00:00+01:00</expires>
+    <headline>Amtliche WARNUNG vor NEBEL</headline>
+    <description>Es tritt Nebel mit Sichtweiten unter 150 m auf.</description>
+    <instruction></instruction>
+    <area>
+      <areaDesc>Stadt Tübingen</areaDesc>
+      <geocode><valueName>WARNCELLID</valueName><value>808416041</value></geocode>
+    </area>
+    <area>
+      <areaDesc>Stadt Stuttgart</areaDesc>
+      <geocode><valueName>WARNCELLID</valueName><value>808111000</value></geocode>
+    </area>
+  </info>
+  <info>
+    <language>en-GB</language>
+    <event>fog</event>
+    <eventCode><valueName>II</valueName><value>59</value></eventCode>
+    <headline>Official WARNING of FOG</headline>
+    <description>There is a risk of fog (visibility &lt; 150m).</description>
+    <area>
+      <areaDesc>Stadt Tübingen</areaDesc>
+      <geocode><valueName>WARNCELLID</valueName><value>808416041</value></geocode>
+    </area>
+  </info>
+</alert>
+""".encode()
+
+
+def test_dwd_alert_parsing_keeps_both_languages_and_only_our_cells():
+    alerts = dwd_alerts.parse_cap(CAP_FOG, {808416041, 808416022})
+    assert len(alerts) == 1
+    a = alerts[0]
+    assert a.warn_cell_id == 808416041 and a.alert_id == "2.49.0.0.276.0.DWD.PVW.1796500000000.abc"
+    assert (a.status, a.severity, a.event_code, a.response_type) == ("actual", "moderate", 59, "prepare")
+    assert a.onset == datetime(2026, 12, 5, 19, tzinfo=UTC)
+    assert a.texts["headline_de"] == "Amtliche WARNUNG vor NEBEL"
+    assert a.texts["headline_en"] == "Official WARNING of FOG"
+    assert a.texts["instruction_de"] is None
+    assert dwd_alerts.parse_cap(CAP_FOG, {808416022}) == []
+
+
+def test_dwd_alert_archive_skips_test_messages():
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("a.xml", CAP_FOG)
+        zf.writestr("b.xml", CAP_FOG.replace(b"<status>Actual</status>", b"<status>Test</status>").replace(b".abc.", b".def."))
+    alerts = dwd_alerts.parse_archive(buf.getvalue(), {808416041})
+    assert [a.alert_id.rsplit(".", 1)[-1] for a in alerts] == ["abc"]
+
+
+def test_warncells_from_environment(monkeypatch):
+    monkeypatch.delenv("NECKAR_DWD_WARNCELLS", raising=False)
+    assert dwd_alerts.warncells() == (808416041, 808416022)
+    monkeypatch.setenv("NECKAR_DWD_WARNCELLS", "108416000, 808416041")
+    assert dwd_alerts.warncells() == (108416000, 808416041)

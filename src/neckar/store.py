@@ -99,3 +99,30 @@ def station_location(conn: psycopg.Connection, station_id: str) -> tuple[float, 
     if row is None or None in row:
         raise RuntimeError(f"Station {station_id} has no coordinates in core.station")
     return row
+
+
+def replace_alerts(conn: psycopg.Connection, cells, alerts, fetched_at=None) -> int:
+    """Replace the stored weather warnings of the given warn cells by the current set."""
+    from datetime import datetime, timezone
+
+    fetched_at = fetched_at or datetime.now(timezone.utc)
+    cells = [int(c) for c in cells]
+    with conn.transaction(), conn.cursor() as cur:
+        cur.execute("DELETE FROM raw.weather_alert WHERE warn_cell_id = ANY(%s)", (cells,))
+        for a in alerts:
+            t = a.texts
+            cur.execute(
+                """
+                INSERT INTO raw.weather_alert
+                    (alert_id, warn_cell_id, fetched_at, status, severity, urgency, certainty, response_type,
+                     event_code, effective, onset, expires, event_de, event_en, headline_de, headline_en,
+                     description_de, description_en, instruction_de, instruction_en)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (alert_id, warn_cell_id) DO NOTHING
+                """,
+                (a.alert_id, a.warn_cell_id, fetched_at, a.status, a.severity, a.urgency, a.certainty,
+                 a.response_type, a.event_code, a.effective, a.onset, a.expires,
+                 t.get("event_de"), t.get("event_en"), t.get("headline_de"), t.get("headline_en"),
+                 t.get("description_de"), t.get("description_en"), t.get("instruction_de"), t.get("instruction_en")),
+            )
+    return len(alerts)

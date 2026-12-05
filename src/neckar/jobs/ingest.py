@@ -5,6 +5,9 @@ Each source runs as its own job (``ingest_lubw``, ``ingest_dwd``,
 does not stop the others. The command exits with an error if any source
 failed, so the scheduler log shows it too.
 
+``dwd_alerts`` replaces the stored official DWD weather warnings for the warn
+cells around the jetty (``raw.weather_alert``) with the current set.
+
 ``dwd_recent`` (the DWD hourly product, about 500 days back) is not part of the
 15-minute run. It runs once a day via ``neckar ingest --only dwd_recent``.
 """
@@ -18,13 +21,13 @@ import psycopg
 
 from neckar import store
 from neckar.jobs.runs import job_run
-from neckar.sources import dwd, lubw, open_meteo
+from neckar.sources import dwd, dwd_alerts, lubw, open_meteo
 from neckar.sources.base import SourceResult
 from neckar.validation import run_checks
 
 logger = logging.getLogger(__name__)
 
-SOURCES = ("lubw", "dwd", "open_meteo")
+SOURCES = ("lubw", "dwd", "open_meteo", "dwd_alerts")
 DAILY_SOURCES = ("dwd_recent",)
 OPEN_METEO_LOCATION = "om:tuebingen"
 
@@ -36,6 +39,8 @@ def _fetch(conn: psycopg.Connection, name: str) -> SourceResult:
         return dwd.fetch(store.stations_by_meta(conn, "dwd", "dwd_id"))
     if name == "dwd_recent":
         return dwd.fetch_recent_hourly(store.stations_by_meta(conn, "dwd", "dwd_id"))
+    if name == "dwd_alerts":
+        return dwd_alerts.fetch()
     if name == "open_meteo":
         lat, lon = store.station_location(conn, OPEN_METEO_LOCATION)
         return open_meteo.fetch(OPEN_METEO_LOCATION, lat, lon)
@@ -47,10 +52,13 @@ def ingest_source(conn: psycopg.Connection, name: str, fetcher=_fetch) -> int:
         result = fetcher(conn, name)
         written = store.write_observations(conn, result.observations)
         written += store.write_forecasts(conn, result.forecasts)
+        if result.alert_cells:
+            written += store.replace_alerts(conn, result.alert_cells, result.alerts)
         run.rows_written = written
         run.details = {
             "observations": len(result.observations),
             "forecasts": len(result.forecasts),
+            "alerts": len(result.alerts),
             "notes": result.notes,
         }
         run.message = f"{len(result.observations)} observations, {len(result.forecasts)} forecast values received"

@@ -47,6 +47,8 @@ class SourceResult:
     observations: list[Observation] = field(default_factory=list)
     forecasts: list[ForecastValue] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # e.g. stations without a current value
+    alerts: list = field(default_factory=list)  # weather warnings (sources/dwd_alerts.py)
+    alert_cells: tuple = ()  # warn cells the alerts were requested for; their old rows are replaced
 
 
 def http_get(url: str, *, params: dict | None = None, attempts: int = 3, timeout: float = 30.0) -> requests.Response:

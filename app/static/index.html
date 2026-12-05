@@ -15,21 +15,28 @@
     try { t = localStorage.getItem("neckar.theme"); } catch (e) {}
     if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", t);
+    var l = null;
+    try { l = localStorage.getItem("neckar.lang"); } catch (e) {}
+    if (l !== "de" && l !== "en") l = /^de\b/i.test(navigator.language || "de") ? "de" : "en";
+    document.documentElement.lang = l;
+    if (l === "en") document.documentElement.classList.add("i18n-pending");
   })();
 </script>
 <link rel="stylesheet" href="/static/style.css">
+<script src="/static/i18n.js" defer></script>
 <script src="/static/app.js" defer></script>
 </head>
 <body>
-<a class="skip" href="#main">Zum Inhalt springen</a>
+<a class="skip" href="#main" data-i18n="skip">Zum Inhalt springen</a>
 <header class="site-header">
   <div class="wrap header-inner">
     <p class="brand">
       <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 14.5c3-3.2 6-3.2 9 0s6 3.2 9 0"/><path d="M3 9.5c3-3.2 6-3.2 9 0s6 3.2 9 0"/></svg>
-      <span>Neckar Pegel</span>
+      <span data-i18n="brand">Neckar Pegel</span>
     </p>
     <div class="top-actions">
-      <p class="fresh" id="fresh" data-state="loading"><span class="fresh-dot" aria-hidden="true"></span><span id="fresh-text">Daten werden geladen</span></p>
+      <p class="fresh" id="fresh" data-state="loading"><span class="fresh-dot" aria-hidden="true"></span><span id="fresh-text" data-i18n="loading">Daten werden geladen</span></p>
+      <button type="button" class="lang-toggle" id="lang-toggle" data-i18n-attr="aria-label:lang.switch.label" aria-label="Switch to English" lang="en">English</button>
       <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Dunkle Darstellung einschalten" aria-pressed="false">
         <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4"/></svg>
         <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
@@ -40,10 +47,11 @@
 
 <main id="main" class="wrap is-loading">
   <section class="hero">
-    <p class="eyebrow">Neckar · Tübingen-Lustnau</p>
-    <h1>Kann man heute rudern?</h1>
-    <p class="sub">Wasserstand am Pegel Kirchentellinsfurt, flussabwärts von Lustnau.</p>
+    <p class="eyebrow" data-i18n="hero.eyebrow">Neckar · Tübingen-Lustnau</p>
+    <h1 data-i18n="hero.title">Kann man heute rudern?</h1>
+    <p class="sub" data-i18n="hero.sub">Wasserstand am Pegel Kirchentellinsfurt, flussabwärts von Lustnau.</p>
   </section>
+  <section id="warnings" class="warnings" aria-live="polite" data-i18n-attr="aria-label:warn.section" aria-label="Wetterwarnungen" hidden></section>
   <div id="alerts" class="alerts" role="status" aria-live="polite"></div>
 
   <div class="row">
@@ -51,7 +59,7 @@
       <div class="status-head">
         <div class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="badge-path" d="M12 6v6l4 2"/></svg></div>
         <div class="status-text">
-          <p class="status-label" id="status-label">Wird geladen</p>
+          <p class="status-label" id="status-label" data-i18n="status.loading">Wird geladen</p>
           <p class="level"><span id="level">–</span><span class="unit">cm</span><span class="hero-trend" id="hero-trend"></span></p>
           <p class="status-detail" id="status-detail"></p>
         </div>
@@ -63,66 +71,66 @@
       </div>
 
       <div class="distances" id="distances">
-        <div class="distance" id="dist-low"><span class="d-label">Puffer nach unten</span><span class="d-value">–</span><span class="d-sub"></span></div>
-        <div class="distance" id="dist-high"><span class="d-label">Puffer nach oben</span><span class="d-value">–</span><span class="d-sub"></span></div>
+        <div class="distance" id="dist-low"><span class="d-label" data-i18n="dist.down">Puffer nach unten</span><span class="d-value">–</span><span class="d-sub"></span></div>
+        <div class="distance" id="dist-high"><span class="d-label" data-i18n="dist.up">Puffer nach oben</span><span class="d-value">–</span><span class="d-sub"></span></div>
       </div>
 
       <dl class="facts">
-        <div><dt>Änderung in 3 h</dt><dd id="trend">–</dd></div>
-        <div><dt>Abfluss</dt><dd id="discharge">–</dd></div>
+        <div><dt data-i18n="facts.change">Änderung in 3 h</dt><dd id="trend">–</dd></div>
+        <div><dt data-i18n="facts.discharge">Abfluss</dt><dd id="discharge">–</dd></div>
       </dl>
-      <p class="provisional"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span>Grenzwerte vorläufig, noch nicht mit dem Ruderverein abgestimmt</span></p>
+      <p class="provisional"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span data-i18n="provisional">Grenzwerte vorläufig, noch nicht mit dem Ruderverein abgestimmt</span></p>
     </section>
 
     <section class="card chart-card" aria-labelledby="chart-title">
       <div class="card-head">
         <div>
-          <h2 id="chart-title">Verlauf und Vorhersage</h2>
+          <h2 id="chart-title" data-i18n="chart.title">Verlauf und Vorhersage</h2>
           <p class="chart-summary" id="chart-summary"></p>
         </div>
         <div class="controls">
-          <div class="segmented" role="group" aria-label="Zeitraum der Messwerte" id="range-control">
+          <div class="segmented" role="group" aria-label="Zeitraum der Messwerte" data-i18n-attr="aria-label:chart.range" id="range-control">
             <button type="button" data-hours="6" aria-pressed="true">6 h</button>
             <button type="button" data-hours="24" aria-pressed="false">24 h</button>
-            <button type="button" data-hours="72" aria-pressed="false">3 Tage</button>
+            <button type="button" data-hours="72" aria-pressed="false" data-i18n="chart.days3">3 Tage</button>
           </div>
-          <div class="segmented" role="group" aria-label="Ansicht" id="view-control">
-            <button type="button" data-view="limits" aria-pressed="true" title="Zeigt den Verlauf zusammen mit beiden Grenzwerten">Mit Grenzen</button>
-            <button type="button" data-view="detail" aria-pressed="false" title="Zoomt auf den Verlauf">Detail</button>
+          <div class="segmented" role="group" aria-label="Ansicht" data-i18n-attr="aria-label:chart.view" id="view-control">
+            <button type="button" data-view="limits" aria-pressed="true" title="Zeigt den Verlauf zusammen mit beiden Grenzwerten" data-i18n="chart.limits" data-i18n-attr="title:chart.limits.title">Mit Grenzen</button>
+            <button type="button" data-view="detail" aria-pressed="false" title="Zoomt auf den Verlauf" data-i18n="chart.detail" data-i18n-attr="title:chart.detail.title">Detail</button>
           </div>
         </div>
       </div>
       <div class="chart" id="chart"><div class="chart-skeleton"></div></div>
       <div class="legend">
-        <span><i class="key key-measured"></i>Gemessen</span>
-        <span><i class="key key-forecast"></i>Vorhersage</span>
-        <span><i class="key key-band"></i>Übliche Schwankung</span>
-        <span class="zones"><i class="key key-zone-ok"></i><i class="key key-zone-caution"></i><i class="key key-zone-stop"></i>ruderbar, Grenzbereich, nicht ruderbar</span>
+        <span><i class="key key-measured"></i><span data-i18n="legend.measured">Gemessen</span></span>
+        <span><i class="key key-forecast"></i><span data-i18n="legend.forecast">Vorhersage</span></span>
+        <span><i class="key key-band"></i><span data-i18n="legend.band">Übliche Schwankung</span></span>
+        <span class="zones"><i class="key key-zone-ok"></i><i class="key key-zone-caution"></i><i class="key key-zone-stop"></i><span data-i18n="legend.zones">ruderbar, Grenzbereich, nicht ruderbar</span></span>
       </div>
     </section>
   </div>
 
   <div class="row">
     <section class="card leads-card" aria-labelledby="leads-title">
-      <div class="card-head"><h2 id="leads-title">Die nächsten Stunden</h2><span class="tag" id="model-tag" hidden></span></div>
+      <div class="card-head"><h2 id="leads-title" data-i18n="leads.title">Die nächsten Stunden</h2><span class="tag" id="model-tag" hidden></span></div>
       <div class="leads" id="leads"></div>
       <p class="muted small" id="leads-note"></p>
     </section>
 
     <section class="card weather-card" aria-labelledby="weather-title">
-      <h2 id="weather-title">Wetter in Tübingen</h2>
+      <h2 id="weather-title" data-i18n="weather.title">Wetter in Tübingen</h2>
       <dl class="weather">
         <div class="w-item">
           <svg class="w-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>
-          <dt>Jetzt</dt><dd class="big" id="w-temp">–</dd><dd class="w-sub" id="w-temp-sub"></dd>
+          <dt data-i18n="weather.now">Jetzt</dt><dd class="big" id="w-temp">–</dd><dd class="w-sub" id="w-temp-sub"></dd>
         </div>
         <div class="w-item">
           <svg class="w-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6 6.4 6 10.5a6 6 0 0 1-12 0c0-4.1 6-10.5 6-10.5z"/></svg>
-          <dt>Regen 3 h</dt><dd class="big" id="w-rain">–</dd><dd class="w-sub" id="w-prob"></dd>
+          <dt data-i18n="weather.rain">Regen 3 h</dt><dd class="big" id="w-rain">–</dd><dd class="w-sub" id="w-prob"></dd>
         </div>
         <div class="w-item">
           <svg class="w-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7"/></svg>
-          <dt>Wind</dt><dd class="big wind"><svg id="w-arrow" class="wind-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M6 10l6-6 6 6"/></svg><span id="w-wind">–</span></dd><dd class="w-sub" id="w-gusts"></dd>
+          <dt data-i18n="weather.wind">Wind</dt><dd class="big wind"><svg id="w-arrow" class="wind-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V4M6 10l6-6 6 6"/></svg><span id="w-wind">–</span></dd><dd class="w-sub" id="w-gusts"></dd>
         </div>
       </dl>
       <p class="muted small" id="w-source">Quelle: Open-Meteo</p>
@@ -131,34 +139,38 @@
 
   <section class="card upstream-card" aria-labelledby="upstream-title">
     <div>
-      <h2 id="upstream-title">Was flussaufwärts kommt</h2>
-      <p class="muted">Steigt der Neckar weiter oben, kommt das mit einigen Stunden Verzug in Tübingen an.</p>
+      <h2 id="upstream-title" data-i18n="up.title">Was flussaufwärts kommt</h2>
+      <p class="muted" data-i18n="up.intro">Steigt der Neckar weiter oben, kommt das mit einigen Stunden Verzug in Tübingen an.</p>
     </div>
     <div class="up-body">
-      <figure class="geo" id="geo" aria-label="Karte des Neckars von Rottweil bis Kirchentellinsfurt mit Steinlach, Ammer und den Pegeln"></figure>
+      <figure class="geo" id="geo" data-i18n-attr="aria-label:up.map" aria-label="Karte des Neckars von Rottweil bis Kirchentellinsfurt mit Steinlach, Ammer und den Pegeln"></figure>
       <ol class="flow" id="flow"></ol>
     </div>
-    <p class="muted small">Der Neckar fließt von Rottweil nach Norden und biegt bei Horb nach Osten. Die Steinlach mündet in Tübingen, die Ammer in Lustnau. Pegelwerte: LUBW. Flussverläufe: <span id="geo-attr">© OpenStreetMap-Mitwirkende</span>.</p>
+    <p class="muted small" data-i18n="up.note">Der Neckar fließt von Rottweil nach Norden und biegt bei Horb nach Osten. Die Steinlach mündet in Tübingen, die Ammer in Lustnau. Pegelwerte: LUBW. Flussverläufe: © OpenStreetMap-Mitwirkende.</p>
   </section>
 
   <section class="card faq-card" aria-labelledby="faq-title">
-    <h2 id="faq-title">Gut zu wissen</h2>
+    <h2 id="faq-title" data-i18n="faq.title">Gut zu wissen</h2>
     <div class="faq">
       <details>
-        <summary>Was bedeuten die Farben?</summary>
-        <p id="faq-colors">Grün heißt, der Wasserstand liegt sicher zwischen den beiden Grenzwerten. Gelb ist der Grenzbereich kurz davor, Rot liegt außerhalb. Unterhalb der Untergrenze liegt der Steg voraussichtlich trocken, oberhalb der Obergrenze ist die Strömung voraussichtlich zu stark. Die Grenzwerte sind vorläufig und werden noch mit dem Ruderverein abgestimmt.</p>
+        <summary data-i18n="faq.colors.q">Was bedeuten die Farben?</summary>
+        <p id="faq-colors" data-i18n="faq.colors.a">Grün heißt, der Wasserstand liegt sicher zwischen den beiden Grenzwerten. Gelb ist der Grenzbereich kurz davor, Rot liegt außerhalb. Unterhalb der Untergrenze liegt der Steg voraussichtlich trocken, oberhalb der Obergrenze ist die Strömung voraussichtlich zu stark. Die Grenzwerte sind vorläufig und werden noch mit dem Ruderverein abgestimmt.</p>
       </details>
       <details>
-        <summary>Warum Kirchentellinsfurt und nicht Lustnau?</summary>
-        <p>Für den Steg in Lustnau gibt es keine eigene öffentliche Messung. Wir nutzen deshalb den Pegel Kirchentellinsfurt der LUBW, der flussabwärts liegt. Am Steg kann der Wasserstand davon abweichen, zum Beispiel weil die Wehre den Fluss aufstauen. Wenn euch Unterschiede auffallen, meldet sie gern über das Formular unten.</p>
+        <summary data-i18n="faq.gauge.q">Warum Kirchentellinsfurt und nicht Lustnau?</summary>
+        <p data-i18n="faq.gauge.a">Für den Steg in Lustnau gibt es keine eigene öffentliche Messung. Wir nutzen deshalb den Pegel Kirchentellinsfurt der LUBW, der flussabwärts liegt. Am Steg kann der Wasserstand davon abweichen, zum Beispiel weil die Wehre den Fluss aufstauen. Wenn euch Unterschiede auffallen, meldet sie gern über das Formular unten.</p>
       </details>
       <details>
-        <summary>Wie entsteht die Vorhersage?</summary>
+        <summary data-i18n="faq.model.q">Wie entsteht die Vorhersage?</summary>
         <p id="faq-model">Die Vorhersage wird alle 15 Minuten neu berechnet. Das Band um die Linie zeigt, in welchem Bereich der Wasserstand in 9 von 10 Fällen liegt.</p>
       </details>
       <details>
-        <summary>Woher kommen die Daten?</summary>
-        <p>Die Pegelwerte stammen von der Hochwasservorhersagezentrale der LUBW und werden alle 15 Minuten abgerufen. Wetterdaten kommen von Open-Meteo und dem Deutschen Wetterdienst. Offensichtlich fehlerhafte Messwerte, etwa einzelne Ausreißer, werden automatisch aussortiert.</p>
+        <summary data-i18n="faq.warn.q">Woher kommen die Wetterwarnungen?</summary>
+        <p data-i18n="faq.warn.a">Amtliche Warnungen stammen vom Deutschen Wetterdienst für Tübingen und Kirchentellinsfurt und werden alle 15 Minuten abgerufen. Zusätzlich weist die Seite auf Nebel, Gewitter und starke Böen hin, wenn die Wettervorhersage von Open-Meteo sie für die nächsten 3 Stunden erwartet. Diese Hinweise sind keine amtlichen Warnungen.</p>
+      </details>
+      <details>
+        <summary data-i18n="faq.data.q">Woher kommen die Daten?</summary>
+        <p data-i18n="faq.data.a">Die Pegelwerte stammen von der Hochwasservorhersagezentrale der LUBW und werden alle 15 Minuten abgerufen. Wetterdaten kommen von Open-Meteo und dem Deutschen Wetterdienst. Offensichtlich fehlerhafte Messwerte, etwa einzelne Ausreißer, werden automatisch aussortiert.</p>
       </details>
     </div>
   </section>
@@ -166,46 +178,46 @@
   <section class="card feedback-card" aria-labelledby="feedback-title">
     <div class="feedback-intro">
       <div>
-        <h2 id="feedback-title">Stimmt etwas nicht?</h2>
-        <p class="muted">Wenn der Pegel am Steg anders aussieht als hier oder die Seite hakt, sagt uns Bescheid. Das hilft beim Verbessern des Modells.</p>
+        <h2 id="feedback-title" data-i18n="fb.title">Stimmt etwas nicht?</h2>
+        <p class="muted" data-i18n="fb.intro">Wenn der Pegel am Steg anders aussieht als hier oder die Seite hakt, sagt uns Bescheid. Das hilft beim Verbessern des Modells.</p>
       </div>
-      <button type="button" class="button" id="fb-open" aria-expanded="false" aria-controls="fb-form">Fehler melden</button>
+      <button type="button" class="button" id="fb-open" aria-expanded="false" aria-controls="fb-form" data-i18n="fb.open">Fehler melden</button>
     </div>
     <form id="fb-form" class="fb-form" hidden novalidate>
       <div class="field">
-        <label for="fb-category">Worum geht es?</label>
+        <label for="fb-category" data-i18n="fb.category">Worum geht es?</label>
         <select id="fb-category" name="category" required>
-          <option value="">Bitte wählen</option>
-          <option value="forecast_wrong">Die Vorhersage stimmt nicht</option>
-          <option value="page_broken">Die Seite funktioniert nicht richtig</option>
-          <option value="other">Sonstiges</option>
+          <option value="" data-i18n="fb.choose">Bitte wählen</option>
+          <option value="forecast_wrong" data-i18n="fb.cat.forecast">Die Vorhersage stimmt nicht</option>
+          <option value="page_broken" data-i18n="fb.cat.page">Die Seite funktioniert nicht richtig</option>
+          <option value="other" data-i18n="fb.cat.other">Sonstiges</option>
         </select>
       </div>
       <div class="field">
-        <label for="fb-comment">Was ist euch aufgefallen?</label>
-        <textarea id="fb-comment" name="comment" maxlength="2000" rows="4" required placeholder="Zum Beispiel: Laut Seite 120 cm, am Steg sah es heute um 17 Uhr deutlich niedriger aus."></textarea>
+        <label for="fb-comment" data-i18n="fb.comment">Was ist euch aufgefallen?</label>
+        <textarea id="fb-comment" name="comment" maxlength="2000" rows="4" required data-i18n-attr="placeholder:fb.placeholder" placeholder="Zum Beispiel: Laut Seite 120 cm, am Steg sah es heute um 17 Uhr deutlich niedriger aus."></textarea>
         <span class="hint" id="fb-count">0 / 2000</span>
       </div>
       <div class="field">
-        <label for="fb-email">E-Mail für Rückfragen <span class="optional">(freiwillig)</span></label>
+        <label for="fb-email" data-i18n-html="fb.email">E-Mail für Rückfragen <span class="optional">(freiwillig)</span></label>
         <input id="fb-email" name="email" type="email" maxlength="254" autocomplete="email">
       </div>
       <div class="fb-hp" aria-hidden="true"><label for="fb-website">Website</label><input id="fb-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
       <div class="fb-actions">
-        <button type="submit" class="button" id="fb-submit">Absenden</button>
-        <button type="button" class="button secondary" id="fb-cancel">Abbrechen</button>
+        <button type="submit" class="button" id="fb-submit" data-i18n="fb.submit">Absenden</button>
+        <button type="button" class="button secondary" id="fb-cancel" data-i18n="fb.cancel">Abbrechen</button>
       </div>
       <p id="fb-result" class="fb-result" role="status" aria-live="polite"></p>
-      <p class="muted small">Datenschutz: Wir speichern Kategorie, Kommentar, den gerade angezeigten Wasserstand und, falls angegeben, eure E-Mail-Adresse. Die IP-Adresse wird nicht gespeichert, nur ein nicht umkehrbarer Prüfwert gegen Spam. Die Meldung wird nur an das Projektteam weitergeleitet und nicht veröffentlicht. Die E-Mail-Adresse nutzen wir nur für Rückfragen und löschen sie nach Ende des Projekts.</p>
+      <p class="muted small" data-i18n="fb.privacy">Datenschutz: Wir speichern Kategorie, Kommentar, den gerade angezeigten Wasserstand und, falls angegeben, eure E-Mail-Adresse. Die IP-Adresse wird nicht gespeichert, nur ein nicht umkehrbarer Prüfwert gegen Spam. Die Meldung wird nur an das Projektteam weitergeleitet und nicht veröffentlicht. Die E-Mail-Adresse nutzen wir nur für Rückfragen und löschen sie nach Ende des Projekts.</p>
     </form>
   </section>
 
   <footer class="footer">
-    <p><strong>Alle Angaben ohne Gewähr.</strong> Vor dem Ablegen die Lage am Steg selbst prüfen.</p>
-    <p>Daten: LUBW, Deutscher Wetterdienst, Open-Meteo. Ein Data-Science-Projekt an der Universität Tübingen (DS500).</p>
+    <p data-i18n-html="footer.disclaimer"><strong>Alle Angaben ohne Gewähr.</strong> Vor dem Ablegen die Lage am Steg selbst prüfen.</p>
+    <p data-i18n="footer.data">Daten: LUBW, Deutscher Wetterdienst, Open-Meteo. Ein Data-Science-Projekt an der Universität Tübingen (DS500).</p>
     <p id="updated"></p>
   </footer>
 </main>
-<noscript><p class="wrap">Diese Seite braucht JavaScript, um die aktuellen Werte zu laden.</p></noscript>
+<noscript><p class="wrap" data-i18n="noscript">Diese Seite braucht JavaScript, um die aktuellen Werte zu laden.</p></noscript>
 </body>
 </html>

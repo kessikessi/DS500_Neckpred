@@ -92,5 +92,11 @@ UPSTREAM = (
     ("lubw:pfaeffingen", "Ammer", "tributary"),
 )
 
+# Weather hints from the Open-Meteo forecast for the next 3 hours.
+FOG_VISIBILITY_M = _env_float("NECKAR_FOG_VISIBILITY_M", 1000.0)        # below: fog
+DENSE_FOG_VISIBILITY_M = _env_float("NECKAR_DENSE_FOG_VISIBILITY_M", 200.0)  # below: dense fog
+GUST_WARN_KMH = _env_float("NECKAR_GUST_WARN_KMH", 50.0)
+GUST_SEVERE_KMH = _env_float("NECKAR_GUST_SEVERE_KMH", 75.0)
+
 # Weather forecast grid point (core.station) shown on the page.
 WEATHER_LOCATION = "om:tuebingen"
