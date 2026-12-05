@@ -144,6 +144,8 @@ def _alerts(bundle: ForecastBundle) -> list:
             "Demo-Modus: Es ist noch kein Modell angeschlossen, alle Werte sind Platzhalter.",
             className="alert alert-info",
         ))
+    if bundle.note:
+        alerts.append(html.Div(bundle.note, className="alert alert-info"))
     if is_stale(bundle.issued_at):
         alerts.append(html.Div(
             f"Die letzte Vorhersage ist vom {_fmt_datetime(bundle.issued_at)} und damit veraltet.",

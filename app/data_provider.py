@@ -2,9 +2,9 @@
 
 The dashboard never talks to a database, an API or a model directly. It only
 calls ``get_provider().get_latest()`` and renders the returned
-``ForecastBundle``. To connect the real pipeline later, implement a new class
-with the same ``get_latest`` method (e.g. reading from PostgreSQL) and register
-it in ``get_provider``. Nothing in ``main.py`` has to change.
+``ForecastBundle``. ``NECKAR_DATA_PROVIDER`` selects the implementation:
+``dummy`` (synthetic data) or ``database`` (PostgreSQL, written by the
+pipeline).
 
 Conventions
 -----------
@@ -35,6 +35,7 @@ class ForecastBundle:
     forecast: pd.DataFrame  # predicted levels with uncertainty band
     source: str  # human readable description of the data source
     is_placeholder: bool  # True while no real model is connected
+    note: str | None = None  # optional hint shown above the page, e.g. about a transitional model
 
 
 class ForecastProvider(Protocol):
@@ -104,9 +105,77 @@ class DummyProvider:
         return np.round(level, 1)
 
 
+MODEL_NOTES = {
+    "persistence": (
+        "Übergangsmodell: Die Vorhersage schreibt den zuletzt gemessenen Wasserstand für 3 Stunden fort. "
+        "Das Band zeigt, wie stark sich der Pegel im letzten Jahr innerhalb dieser Zeit üblicherweise verändert hat. "
+        "Das trainierte Modell folgt."
+    ),
+}
+
+
+class DatabaseProvider:
+    """Measurements and the newest forecast of the active model from PostgreSQL.
+
+    Reads ``core.observation`` (validated measurements) and ``ml.forecast``
+    joined with ``ml.model``. The forecast job (``neckar predict``) writes
+    them, the dashboard only reads. Uses the database user ``neckar_dashboard``.
+    """
+
+    def get_latest(self) -> ForecastBundle:
+        import psycopg  # only needed for this provider
+
+        with psycopg.connect(**config.db_conninfo()) as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT m.model_id, m.name, max(f.issued_at)
+                  FROM ml.model m JOIN ml.forecast f USING (model_id)
+                 WHERE m.is_active AND m.target_station = %s
+                 GROUP BY m.model_id, m.name
+                """,
+                (config.TARGET_STATION,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise LookupError(f"No forecast of an active model for {config.TARGET_STATION}")
+            model_id, model_name, issued_at = row
+            cur.execute(
+                """
+                SELECT target_time, level_cm, lower_cm, upper_cm FROM ml.forecast
+                 WHERE model_id = %s AND issued_at = %s ORDER BY target_time
+                """,
+                (model_id, issued_at),
+            )
+            forecast = pd.DataFrame(cur.fetchall(), columns=["time", "level_cm", "lower_cm", "upper_cm"])
+            cur.execute(
+                """
+                SELECT time, value FROM core.observation
+                 WHERE station_id = %s AND variable = 'water_level'
+                   AND time >= %s::timestamptz - make_interval(hours => %s)
+                 ORDER BY time
+                """,
+                (config.TARGET_STATION, issued_at, max(config.CHART_HORIZONS_H)),
+            )
+            observed = pd.DataFrame(cur.fetchall(), columns=["time", "level_cm"])
+
+        for frame in (forecast, observed):
+            frame["time"] = pd.to_datetime(frame["time"], utc=True)
+        for column in ("level_cm", "lower_cm", "upper_cm"):
+            forecast[column] = forecast[column].astype(float)
+        observed["level_cm"] = observed["level_cm"].astype(float)
+        return ForecastBundle(
+            issued_at=pd.Timestamp(issued_at).tz_convert("UTC"),
+            observed=observed,
+            forecast=forecast,
+            source=f"{config.TARGET_LABEL}, Modell {model_name}",
+            is_placeholder=False,
+            note=MODEL_NOTES.get(model_name),
+        )
+
+
 _PROVIDERS: dict[str, type] = {
     "dummy": DummyProvider,
-    # "database": DatabaseProvider,  # TODO: add once the forecast job exists
+    "database": DatabaseProvider,
 }
 
 

@@ -117,6 +117,18 @@ Nach jedem Lauf prüft `validate` die Werte der letzten drei Tage. Auffällige W
 | `spike` | einzelne Werte, die weiter als `max_step` von beiden Nachbarn abweichen und sofort zurückspringen. Ein echter Hochwasseranstieg bleibt stehen. |
 | `flatline` | Wasserstand oder Abfluss, der mindestens 48 Stunden exakt gleich bleibt |
 
+## Prognose (Übergangsmodell)
+
+Bis das trainierte Modell aus `code/` angeschlossen ist, läuft `predict` mit einem Persistenzmodell. Es nimmt den neuesten geprüften Wasserstand am Pegel Kirchentellinsfurt aus `core.observation` und schreibt ihn für die nächsten 3 Stunden in 15-Minuten-Schritten fort. Der Job läuft 2 Minuten nach jedem `ingest` (9, 24, 39 und 54 Minuten nach der vollen Stunde).
+
+Das Unsicherheitsband zeigt für jede Vorlaufzeit die 5- und 95-Prozent-Quantile der echten Wasserstandsänderungen über so viele Stunden im letzten Jahr. Es ist eine empirische Spanne, keine kalibrierte Vorhersageunsicherheit.
+
+Ist der neueste Messwert älter als 2 Stunden, schreibt der Job keine Prognose und meldet `failed`. Das Dashboard zeigt dann nach 45 Minuten den Hinweis auf veraltete Daten.
+
+Das Modell steht in `ml.model` als `persistence`, Version 1, und ist aktiv. Persistenz ist zugleich der Vergleichsmaßstab für das trainierte Modell.
+
+Damit das Dashboard die Datenbank liest statt Platzhalterdaten, muss in der `.env` auf dem Server `NECKAR_DATA_PROVIDER=database` stehen.
+
 ## Historische Daten laden (bootstrap)
 
 Live-Daten gibt es erst ab dem ersten `ingest`. Die Vergangenheit kommt aus den CSV-Dateien des Teams (`data/intermediate` und `data/moe_raw` im Repo). `neckar bootstrap` erkennt LUBW-Exporte, DWD-Stundentabellen und Open-Meteo-Exporte am Kopf der Datei. Der Lauf ist wiederholbar und schreibt beim zweiten Mal nur geänderte Werte.

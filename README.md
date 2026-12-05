@@ -39,7 +39,7 @@ Training needs a lot of memory (32 GB recommended). It therefore runs on a team 
 
 ## Dashboard
 
-The dashboard currently runs on **synthetic placeholder data**. It is not yet connected to the model. A banner on the page says so.
+With `NECKAR_DATA_PROVIDER=database` the dashboard shows the measured water level at Kirchentellinsfurt and the newest forecast of the active model from PostgreSQL. Until the trained model is connected, a persistence model forecasts 3 hours ahead and a note on the page says so. `NECKAR_DATA_PROVIDER=dummy` shows synthetic data for layout work.
 
 ### Design
 
@@ -60,7 +60,7 @@ forecast job (hourly, later)  --writes-->  PostgreSQL (later)
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NECKAR_DATA_PROVIDER` | `dummy` | Data source for the dashboard |
+| `NECKAR_DATA_PROVIDER` | `dummy` | Data source for the dashboard: `database` or `dummy` |
 | `NECKAR_LEVEL_LOW_CM` | `90` | Below: jetty dry (placeholder value) |
 | `NECKAR_LEVEL_HIGH_CM` | `180` | Above: current too strong (placeholder value) |
 | `NECKAR_WARN_MARGIN_CM` | `10` | Distance to a threshold that triggers "caution" |
@@ -96,8 +96,8 @@ The dashboard container serves the app with gunicorn on port 8050 and exposes `/
 Database schema, migrations, scheduler, live data ingestion with validation, Docker Compose setup and CI exist (see `docs/betrieb.md`). The goal is that the whole project runs on any Linux machine with Docker: PostgreSQL as the only data store, scheduled jobs for data ingestion and forecasting, the dashboard reading finished forecasts from the database, and Caddy for HTTPS. The server is an Oracle Cloud VM (Ampere A1). The next steps are listed below.
 
 1. Feature computation for the current time, sharing code with the training pipeline
-2. Forecast job that loads the trained model and writes 72 h forecasts with intervals
-3. `DatabaseProvider` and a feedback form in the dashboard
+2. Forecast job for the trained model (72 h with conformal intervals), replacing the transitional persistence model
+3. Feedback form in the dashboard
 4. Live sensor at the jetty
 
 ## Working with Git

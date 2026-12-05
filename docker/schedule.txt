@@ -6,11 +6,10 @@
 #
 # The HVZ publishes new gauge values every 15 minutes, a few minutes after the
 # quarter hour. Fetching at 7, 22, 37 and 52 catches each update once.
-#
-# Planned:
-#   5 * * * *      predict     hourly 72 h forecast with the active model
 
 7,22,37,52 * * * *   ingest
+# Forecast right after each ingest. Transitional model: persistence, 3 hours.
+9,24,39,54 * * * *   predict
 # DWD publishes the hourly "recent" files once a day in the morning (UTC).
 41 9 * * *           ingest --only dwd_recent
 0 * * * *            heartbeat
