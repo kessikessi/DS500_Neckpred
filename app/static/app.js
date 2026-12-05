@@ -141,11 +141,10 @@
     const card = $("status-card");
     const c = d.current;
     const t = d.thresholds;
-    renderScale(t, c ? c.level_cm : null);
+    renderGauge(t, c);
     if (!c) {
       card.dataset.status = "loading";
       $("status-label").textContent = "Keine Messwerte";
-      $("level").textContent = "–";
       $("status-detail").textContent = "";
       renderDistances(null, t);
       return;
@@ -154,8 +153,6 @@
     $("badge-path").setAttribute("d", BADGES[c.status.key] || BADGES.loading);
     $("status-label").textContent = c.status.label;
     $("status-detail").textContent = c.status.detail;
-    $("level").textContent = num(c.level_cm);
-    $("hero-trend").textContent = c.trend ? `${c.trend.arrow} ${c.trend.text}` : "";
     $("trend").textContent = trendText(c.trend);
     $("discharge").textContent = isNum(c.discharge_m3s) ? `${num(c.discharge_m3s, 1)}${NB}m³/s` : "–";
     renderDistances(c.level_cm, t);
@@ -187,27 +184,63 @@
     fill("dist-high", dist.high, "high");
   }
 
-  function renderScale(t, level) {
-    // Scale from 60 cm below the lower to 60 cm above the upper limit.
-    const lo = t.low_cm - 60, hi = t.high_cm + 60, span = hi - lo;
-    const pct = (v) => ((Math.min(hi, Math.max(lo, v)) - lo) / span) * 100;
+  // Scale shown in gauge and mini bars: 60 cm below the lower to 60 cm above the upper limit.
+  function scaleOf(t) {
+    const lo = t.low_cm - 60, hi = t.high_cm + 60;
     const zones = [
-      ["var(--stop-zone)", lo, t.low_cm], ["var(--caution-zone)", t.low_cm, t.low_cm + t.margin_cm],
-      ["var(--ok-zone)", t.low_cm + t.margin_cm, t.high_cm - t.margin_cm],
-      ["var(--caution-zone)", t.high_cm - t.margin_cm, t.high_cm], ["var(--stop-zone)", t.high_cm, hi],
+      ["--stop-zone", lo, t.low_cm], ["--caution-zone", t.low_cm, t.low_cm + t.margin_cm],
+      ["--ok-zone", t.low_cm + t.margin_cm, t.high_cm - t.margin_cm],
+      ["--caution-zone", t.high_cm - t.margin_cm, t.high_cm], ["--stop-zone", t.high_cm, hi],
     ];
-    $("scale-bar").style.background = `linear-gradient(to right, ${zones.map(([c, a, b]) => `${c} ${pct(a)}% ${pct(b)}%`).join(", ")})`;
-    const ticks = $("scale-ticks");
-    ticks.replaceChildren(
-      el("span", { class: "num", style: `left:${pct(t.low_cm)}%` }, num(t.low_cm)),
-      el("span", { class: "num", style: `left:${pct(t.high_cm)}%` }, num(t.high_cm)),
-      el("span", { class: "zone", style: `left:${pct((lo + t.low_cm) / 2)}%` }, "zu niedrig"),
-      el("span", { class: "zone", style: `left:${pct((t.low_cm + t.high_cm) / 2)}%` }, "ruderbar"),
-      el("span", { class: "zone", style: `left:${pct((t.high_cm + hi) / 2)}%` }, "zu hoch"),
-    );
-    const marker = $("scale-marker");
-    marker.style.display = isNum(level) ? "block" : "none";
-    if (isNum(level)) { marker.style.left = `${pct(level)}%`; $("scale-bubble").textContent = cm(level); }
+    const frac = (v) => (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
+    const gradient = () => `linear-gradient(to right, ${zones.map(([c, a, b]) => `var(${c}) ${frac(a) * 100}% ${frac(b) * 100}%`).join(", ")})`;
+    return { lo, hi, zones, frac, gradient };
+  }
+
+  function renderGauge(t, c) {
+    const box = $("gauge");
+    const sc = scaleOf(t);
+    const W = 300, H = 184, cx = 150, cy = 156, r = 114;
+    const point = (f, rad = r) => [cx - rad * Math.cos(Math.PI * f), cy - rad * Math.sin(Math.PI * f)];
+    const arc = (f1, f2, rad = r) => {
+      const [x1, y1] = point(f1, rad), [x2, y2] = point(f2, rad);
+      return `M${x1.toFixed(1)},${y1.toFixed(1)} A${rad},${rad} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`;
+    };
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+    root.append(svg("path", { d: arc(0, 1), class: "g-track", fill: "none", "stroke-width": 26, "stroke-linecap": "round" }));
+    for (const [color, a, b] of sc.zones) {
+      root.append(svg("path", { d: arc(sc.frac(a), sc.frac(b)), fill: "none", style: `stroke: var(${color})`, "stroke-width": 18 }));
+    }
+    for (const v of [t.low_cm, t.high_cm]) {
+      const f = sc.frac(v);
+      const [x1, y1] = point(f, r - 13), [x2, y2] = point(f, r + 13), [tx, ty] = point(f, r + 26);
+      root.append(svg("line", { x1, y1, x2, y2, class: "g-tick", "stroke-width": 2 }));
+      root.append(svg("text", { x: tx, y: ty + 4, "text-anchor": "middle", class: "g-tick-label" }, num(v)));
+    }
+    root.append(svg("text", { x: cx - r, y: cy + 24, "text-anchor": "middle", class: "g-end" }, "zu niedrig"));
+    root.append(svg("text", { x: cx + r, y: cy + 24, "text-anchor": "middle", class: "g-end" }, "zu hoch"));
+    if (c) {
+      const value = svg("text", { x: cx, y: cy - 30, "text-anchor": "middle", class: "g-value" });
+      value.append(svg("tspan", {}, num(c.level_cm)), svg("tspan", { class: "g-unit", dx: 4 }, "cm"));
+      root.append(value);
+      root.append(svg("text", { x: cx, y: cy - 4, "text-anchor": "middle", class: "g-trend" },
+        c.trend ? `${c.trend.arrow} ${c.trend.text} in 3 h` : "Tendenz unbekannt"));
+      // Marker: drawn at the left end and rotated along the arc, so it can sweep in.
+      const g = svg("g", { class: "g-marker" });
+      g.append(svg("circle", { cx: cx - r, cy, r: 13, class: "g-marker-ring" }), svg("circle", { cx: cx - r, cy, r: 6, class: "g-marker-dot" }));
+      root.append(g);
+      const deg = sc.frac(c.level_cm) * 180;
+      const first = !box.dataset.drawn;
+      g.style.transform = `rotate(${first ? 0 : deg}deg)`;
+      g.style.transformOrigin = `${cx}px ${cy}px`;
+      if (first) requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `rotate(${deg}deg)`; }));
+      box.dataset.drawn = "1";
+      const { low, high } = distances(c.level_cm, t);
+      box.setAttribute("aria-label", `Wasserstand ${cm(c.level_cm)}, ${low >= 0 ? `${cm(low)} über der Untergrenze` : `${cm(-low)} unter der Untergrenze`}, ${high >= 0 ? `${cm(high)} unter der Obergrenze` : `${cm(-high)} über der Obergrenze`}.`);
+    } else {
+      root.append(svg("text", { x: cx, y: cy - 30, "text-anchor": "middle", class: "g-value" }, "–"));
+    }
+    box.replaceChildren(root);
   }
 
   function renderFresh() {
@@ -451,6 +484,19 @@
         el("span", { class: "delta" }, isNum(now) ? `${signed(l.level_cm - now)} cm gegenüber jetzt` : ""),
         el("span", { class: "range" }, isNum(l.lower_cm) ? `wahrscheinlich ${num(l.lower_cm)} bis ${cm(l.upper_cm)}` : ""),
       );
+      const sc = scaleOf(d.thresholds);
+      const mini = el("div", { class: "mini", "aria-hidden": "true" });
+      mini.style.background = sc.gradient();
+      if (isNum(l.lower_cm)) {
+        const band = el("i", { class: "mini-band" });
+        band.style.left = `${sc.frac(l.lower_cm) * 100}%`;
+        band.style.width = `${(sc.frac(l.upper_cm) - sc.frac(l.lower_cm)) * 100}%`;
+        mini.append(band);
+      }
+      const mark = el("i", { class: "mini-mark" });
+      mark.style.left = `${sc.frac(l.level_cm) * 100}%`;
+      mini.append(mark);
+      tile.append(mini);
       box.append(tile);
     }
     if (!leads.length) box.append(el("p", { class: "muted" }, "Gerade liegt keine Vorhersage vor."));
