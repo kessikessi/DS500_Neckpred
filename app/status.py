@@ -1,10 +1,9 @@
-"""Pure helper logic for the dashboard (no Dash imports, easy to test)."""
+"""Pure helper logic for the page: traffic light, trends, age (no web or database imports)."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-import pandas as pd
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta
 
 from app import config
 
@@ -12,8 +11,11 @@ from app import config
 @dataclass(frozen=True)
 class RowingStatus:
     key: str  # "ok", "caution" or "stop"; used as CSS class
-    label: str  # short German label for the UI
+    label: str  # short German label for the page
     detail: str  # one sentence explanation
+
+    def as_dict(self) -> dict:
+        return asdict(self)
 
 
 def classify_level(level_cm: float) -> RowingStatus:
@@ -30,34 +32,31 @@ def classify_level(level_cm: float) -> RowingStatus:
     return RowingStatus("ok", "Rudern möglich", "Der Wasserstand liegt im üblichen Bereich.")
 
 
-def trend(current_cm: float, future_cm: float, tolerance_cm: float = 2.0) -> tuple[str, str]:
-    """Return (arrow, German text) describing the change from now to later."""
-    diff = future_cm - current_cm
-    if diff > tolerance_cm:
-        return "↗", "steigend"
-    if diff < -tolerance_cm:
-        return "↘", "fallend"
-    return "→", "gleichbleibend"
+def trend(series: list[tuple[datetime, float]], hours: float = config.TREND_HOURS,
+          tolerance: float = config.TREND_TOLERANCE_CM) -> dict | None:
+    """Measured change from ``hours`` before the newest value until the newest value.
 
-
-def value_at_lead(forecast: pd.DataFrame, issued_at: pd.Timestamp, hours: float) -> pd.Series | None:
-    """Forecast row closest to ``issued_at + hours``; None if out of range."""
-    if forecast.empty:
+    ``series`` is a list of (time, value) sorted by time. The earlier value is
+    the one closest to ``newest - hours``, at most 45 minutes away. Returns
+    None if there is no such value (gap in the data).
+    """
+    if not series:
         return None
-    target = issued_at + pd.Timedelta(hours=hours)
-    idx = (forecast["time"] - target).abs().idxmin()
-    row = forecast.loc[idx]
-    if abs(row["time"] - target) > pd.Timedelta(minutes=config.FORECAST_INTERVAL_MIN):
+    latest_time, latest = series[-1]
+    target = latest_time - timedelta(hours=hours)
+    candidates = [(abs(t - target), v) for t, v in series if abs(t - target) <= timedelta(minutes=45)]
+    if not candidates:
         return None
-    return row
+    earlier = min(candidates, key=lambda c: c[0])[1]
+    change = latest - earlier
+    if change > tolerance:
+        arrow, text = "↗", "steigend"
+    elif change < -tolerance:
+        arrow, text = "↘", "fallend"
+    else:
+        arrow, text = "→", "stabil"
+    return {"arrow": arrow, "text": text, "change": round(change, 1), "hours": hours}
 
 
-def is_stale(issued_at: pd.Timestamp, now: pd.Timestamp | None = None) -> bool:
-    """True if the newest forecast is older than the configured limit."""
-    now = now if now is not None else pd.Timestamp.now(tz="UTC")
-    return now - issued_at > pd.Timedelta(minutes=config.STALE_AFTER_MIN)
-
-
-def to_local(ts: pd.Timestamp) -> pd.Timestamp:
-    """Convert a UTC timestamp to the display timezone."""
-    return ts.tz_convert(config.DISPLAY_TZ)
+def age_minutes(then: datetime, now: datetime) -> int:
+    return max(0, int((now - then).total_seconds() // 60))

@@ -1,7 +1,8 @@
 """Weather forecasts from Open-Meteo (https://open-meteo.com, free, no key).
 
 One grid point near Tuebingen, hourly temperature, precipitation and
-precipitation probability, the same variables as ``data/moe_raw/open_meteo.csv``.
+precipitation probability (the same variables as ``data/moe_raw/open_meteo.csv``)
+plus wind speed, direction and gusts in km/h for the dashboard.
 Each call also returns the last two days, which the model uses as a
 weather history. Times are requested in UTC.
 
@@ -21,6 +22,9 @@ VARIABLES = {
     "temperature_2m": "temperature_air",
     "precipitation": "precipitation",
     "precipitation_probability": "precipitation_probability",
+    "wind_speed_10m": "wind_speed",
+    "wind_direction_10m": "wind_direction",
+    "wind_gusts_10m": "wind_gusts",
 }
 
 

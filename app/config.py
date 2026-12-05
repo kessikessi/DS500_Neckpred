@@ -62,12 +62,35 @@ WARN_MARGIN_CM = _env_float("NECKAR_WARN_MARGIN_CM", 10.0)
 FORECAST_INTERVAL_MIN = 15
 STALE_AFTER_MIN = _env_float("NECKAR_STALE_AFTER_MIN", 45.0)
 
-# How often the browser asks the server for fresh data (milliseconds).
-REFRESH_INTERVAL_MS = int(_env_float("NECKAR_REFRESH_SECONDS", 60.0) * 1000)
+# LUBW publishes new values roughly every 15 to 60 minutes. If the newest
+# measurement is older than this, the page says the value is outdated.
+OBS_STALE_AFTER_MIN = _env_float("NECKAR_OBS_STALE_AFTER_MIN", 120.0)
 
-# Lead times shown as summary tiles (hours ahead of the forecast issue time).
+# How often the browser asks the server for fresh data (seconds), and how long
+# the server reuses one database answer.
+REFRESH_SECONDS = int(_env_float("NECKAR_REFRESH_SECONDS", 60.0))
+CACHE_SECONDS = _env_float("NECKAR_CACHE_SECONDS", 20.0)
+
+# Lead times shown as tiles (hours ahead of the forecast issue time). Only the
+# ones the active model covers are shown.
 SUMMARY_HORIZONS_H = (1, 3, 6, 12, 24)
 
-# Selectable chart horizons (hours).
-CHART_HORIZONS_H = (24, 48, 72)
-HISTORY_HOURS = 48
+# Measured history sent to the page. The page lets the user pick 6 h, 24 h or 3 days.
+HISTORY_HOURS = 72
+
+# The measured trend compares the newest value with the value this many hours earlier.
+TREND_HOURS = 3
+TREND_TOLERANCE_CM = 2.0
+
+# Gauges upstream of the target, in flow order. "tributary" gauges sit on side
+# rivers and are shown with their discharge.
+UPSTREAM = (
+    ("lubw:rottweil", "Rottweil", "neckar"),
+    ("lubw:oberndorf", "Oberndorf", "neckar"),
+    ("lubw:horb", "Horb", "neckar"),
+    ("lubw:tuebingen-steinlach", "Steinlach", "tributary"),
+    ("lubw:pfaeffingen", "Ammer", "tributary"),
+)
+
+# Weather forecast grid point (core.station) shown on the page.
+WEATHER_LOCATION = "om:tuebingen"

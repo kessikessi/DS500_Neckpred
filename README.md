@@ -8,8 +8,8 @@ Repository for the group Data Science Project DS500 (University of Tübingen, wi
 |---|---|
 | `code/` | Training and evaluation pipeline (feature engineering, models, cross validation, conformal intervals) |
 | `run_project.py`, `*.bat` | Entry points for the training pipeline, see `START_HIER.md` |
-| `app/` | Dash web dashboard (layout, callbacks, data interface) |
-| `tests/` | `test_smoke.py` for the pipeline (synthetic data), `test_dashboard.py` for the dashboard |
+| `app/` | Web dashboard: FastAPI server (`api.py`, `data.py`) and the page in `static/` |
+| `tests/` | `test_smoke.py` for the pipeline (synthetic data), `test_dashboard.py` and `test_api.py` for the dashboard |
 | `data/` | Raw input data of the training pipeline (gauges, discharge, DWD, Open-Meteo) |
 | `original_laurens/` | Original notebooks and modules, kept for reference only |
 | `src/neckar/` | Server pipeline: database access, migrations, scheduler, jobs (`neckar` command) |
@@ -44,18 +44,23 @@ With `NECKAR_DATA_PROVIDER=database` the dashboard shows the measured water leve
 ### Design
 
 ```
-forecast job (hourly, later)  --writes-->  PostgreSQL (later)
+neckar ingest / predict  --writes-->  PostgreSQL (core.observation, ml.forecast, raw.weather_forecast)
                                                |
                                                v
-                      app/data_provider.py  get_provider().get_latest()
-                                               |  ForecastBundle (UTC)
+                             app/data.py  snapshot()  one JSON-ready dict (UTC)
+                                               |
                                                v
-                               app/main.py  Dash layout + callback
+                  app/api.py  FastAPI: GET /api/dashboard, POST /api/feedback, static page
+                                               |
+                                               v
+           app/static/  index.html, style.css, app.js (plain JavaScript, no build step)
 ```
 
-* `app/data_provider.py` defines the only interface between the dashboard and the pipeline. It returns a `ForecastBundle` with recent observations, the forecast and an uncertainty band. All timestamps are UTC, levels are in cm. To connect the real pipeline, add a new provider class (e.g. reading from the database) and select it with `NECKAR_DATA_PROVIDER`. The dashboard itself does not change.
-* The dashboard does not compute forecasts. It reloads the newest forecast every 60 seconds and warns if it is older than 45 minutes.
-* `app/status.py` contains the traffic light logic for rowers. It has no Dash dependency and is unit tested.
+* `app/data.py` is the only interface between the page and the pipeline. It collects the current level with its measured 3 h trend, 72 h of history, the newest forecast of the active model, the weather in Tübingen (Open-Meteo) and the upstream gauges. All times are UTC, levels in cm. The shape of the result is documented at the top of the file.
+* `app/api.py` serves that dictionary as JSON and the static page. Database answers are reused for 20 seconds, so many open pages cost one query.
+* `app/static/app.js` loads `/api/dashboard` every 60 seconds and draws everything, including the chart (plain SVG, no chart library). Desktop follows design draft A, phones below 720 px follow draft B (`style.css`).
+* Fonts are served from `app/static/fonts`, so the page makes no request to Google or any other third party.
+* `app/status.py` contains the traffic light and trend logic. It is unit tested.
 * `app/config.py` holds all settings. Each can be overridden with an environment variable.
 
 | Variable | Default | Meaning |
@@ -65,6 +70,7 @@ forecast job (hourly, later)  --writes-->  PostgreSQL (later)
 | `NECKAR_LEVEL_HIGH_CM` | `180` | Above: current too strong (placeholder value) |
 | `NECKAR_WARN_MARGIN_CM` | `10` | Distance to a threshold that triggers "caution" |
 | `NECKAR_STALE_AFTER_MIN` | `45` | Age after which a forecast counts as outdated |
+| `NECKAR_OBS_STALE_AFTER_MIN` | `120` | Age after which the newest measurement counts as outdated |
 | `NECKAR_REFRESH_SECONDS` | `60` | Browser refresh interval |
 
 The thresholds are placeholders and still have to be agreed with the rowing club.
@@ -75,10 +81,10 @@ The thresholds are placeholders and still have to be agreed with the rowing club
 python3 -m venv .venv-dashboard
 source .venv-dashboard/bin/activate
 pip install -r requirements-dev.txt
-python -m app.main
+NECKAR_DATA_PROVIDER=dummy uvicorn app.api:app --port 8050 --reload
 ```
 
-Then open http://127.0.0.1:8050. Run the dashboard tests with `pytest`.
+Then open http://127.0.0.1:8050. Changes to `app/static` show up after a browser reload. Run the tests with `pytest`.
 
 ### Run with Docker (as on the server)
 
@@ -89,7 +95,7 @@ cp .env.example .env    # fill in passwords
 docker compose up -d --build
 ```
 
-The dashboard container serves the app with gunicorn on port 8050 and exposes `/health` for health checks.
+The dashboard container serves the app with uvicorn on port 8050 and exposes `/health` for health checks.
 
 ## Architecture
 

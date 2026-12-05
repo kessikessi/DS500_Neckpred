@@ -37,6 +37,8 @@ jobs:
         run: |
           pip install -r requirements-dev.txt
           pip install .
+      - name: Check JavaScript syntax
+        run: node --check app/static/app.js
       - name: Run tests
         run: pytest -v
 
