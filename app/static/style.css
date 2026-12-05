@@ -16,12 +16,12 @@
   --blue: #0071e3;
   --blue-dark: #0066cc;
   --blue-pale: #e8f1fc;
-  --band: #cfe2f8;
+  --band: #9fcaf3;
   --water: #3d9be9;
   --water-light: #8ec6f2;
-  --ok: #1e7e34;      --ok-light: #34c759;      --ok-pale: #eaf8ee;      --ok-zone: #d8f2df;
-  --caution: #a85100; --caution-light: #ff9f0a; --caution-pale: #fff5e6; --caution-zone: #ffe6c2;
-  --stop: #c4001a;    --stop-light: #ff3b30;    --stop-pale: #ffefee;    --stop-zone: #ffd6d3;
+  --ok: #1e7e34;      --ok-light: #34c759;      --ok-pale: #eaf8ee;      --ok-zone: #b9e7c6;
+  --caution: #a85100; --caution-light: #ff9f0a; --caution-pale: #fff5e6; --caution-zone: #ffd48a;
+  --stop: #c4001a;    --stop-light: #ff3b30;    --stop-pale: #ffefee;    --stop-zone: #ffb3ad;
   --river: #8ec6f2;
   --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --thumb: #ffffff;
@@ -52,6 +52,13 @@ a { color: var(--blue-dark); }
 .header-inner { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 52px; }
 .brand { display: flex; align-items: center; gap: 8px; font-size: 0.95rem; font-weight: 600; white-space: nowrap; }
 .brand-mark { width: 20px; height: 20px; fill: none; stroke: var(--blue); stroke-width: 2.2; stroke-linecap: round; }
+.top-actions { display: flex; align-items: center; gap: 14px; }
+.theme-toggle { width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--track); color: var(--ink); display: grid; place-items: center; cursor: pointer; padding: 0; }
+.theme-toggle:hover { background: rgba(118, 118, 128, 0.2); }
+.theme-toggle svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .moon { display: none; }
+[data-theme="dark"] .theme-toggle .sun { display: none; }
+[data-theme="dark"] .theme-toggle .moon { display: block; }
 .fresh { display: flex; align-items: center; gap: 7px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
 .fresh-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
 .fresh[data-state="ok"] .fresh-dot { background: var(--ok-light); }
@@ -310,27 +317,29 @@ main > .card { animation-delay: 0.15s; }
 }
 
 /* Dark appearance, follows the system setting */
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Dark appearance: set by app.js from the toggle or the system setting */
+:root[data-theme="dark"] {
     color-scheme: dark;
     --bg: #000000; --card: #1c1c1e; --ink: #f5f5f7; --navy: #f5f5f7; --muted: #aeaeb2; --faint: #98989d;
     --line: rgba(255, 255, 255, 0.12); --fill: #2c2c2e; --track: rgba(118, 118, 128, 0.24);
     --thumb: #636366; --on-ink: #1c1c1e; --bar-bg: rgba(22, 22, 23, 0.8); --tip-bg: rgba(44, 44, 46, 0.92);
-    --blue: #0a84ff; --blue-dark: #409cff; --blue-pale: #0a2540; --band: #1d3d63;
+    --blue: #0a84ff; --blue-dark: #409cff; --blue-pale: #0a2540; --band: #3a7cc4;
     --water: #3a9bf0; --water-light: #2f6fa8; --river: #2f6fa8;
-    --ok: #30d158;      --ok-light: #30d158;      --ok-pale: #12301b;      --ok-zone: #163d22;
-    --caution: #ffb340; --caution-light: #ff9f0a; --caution-pale: #3a2a0f; --caution-zone: #4a3510;
-    --stop: #ff6961;    --stop-light: #ff453a;    --stop-pale: #3d1614;    --stop-zone: #4d1b18;
-  }
-  .alert { color: var(--caution); }
-  .alert.info { background: var(--card); }
-  .geo-river { fill: #64b5f6; }
-  .geo-pin.neckar { fill: #f5f5f7; }
-  .badge svg { stroke: #000; }
-  .button:hover { background: #0077ed; }
-  .station.target .dot { box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.3); }
-  .scale-marker, .mini-mark { background: #f5f5f7; }
+    --ok: #30d158;      --ok-light: #30d158;      --ok-pale: #12301b;      --ok-zone: #1f6b35;
+    --caution: #ffb340; --caution-light: #ff9f0a; --caution-pale: #3a2a0f; --caution-zone: #8a5a12;
+    --stop: #ff6961;    --stop-light: #ff453a;    --stop-pale: #3d1614;    --stop-zone: #8c2a24;
 }
+[data-theme="dark"] .alert { color: var(--caution); }
+[data-theme="dark"] .alert.info { background: var(--card); }
+[data-theme="dark"] .geo-river { fill: #64b5f6; }
+[data-theme="dark"] .geo-pin.neckar { fill: #f5f5f7; }
+[data-theme="dark"] .badge svg { stroke: #000; }
+[data-theme="dark"] .button:hover { background: #0077ed; }
+[data-theme="dark"] .station.target .dot { box-shadow: 0 0 0 4px rgba(10, 132, 255, 0.3); }
+[data-theme="dark"] .scale-marker, [data-theme="dark"] .mini-mark { background: #f5f5f7; }
+[data-theme="dark"] .chart .limit-label { fill: #ffd0cc; }
+[data-theme="dark"] .chart .halo { stroke: #1c1c1e; }
+
 
 @media (prefers-reduced-motion: reduce) {
   main > .row > .card, main > .card, .chart-skeleton { animation: none; }

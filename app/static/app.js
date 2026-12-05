@@ -196,7 +196,7 @@
       ["--caution-zone", t.high_cm - t.margin_cm, t.high_cm], ["--stop-zone", t.high_cm, hi],
     ];
     const frac = (v) => (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo);
-    const gradient = () => `linear-gradient(to right, ${zones.map(([c, a, b]) => `var(${c}) ${frac(a) * 100}% ${frac(b) * 100}%`).join(", ")})`;
+    const gradient = () => `linear-gradient(to right, ${zones.map(([c, a, b]) => `var(${c.replace("-zone", "-light")}) ${frac(a) * 100}% ${frac(b) * 100}%`).join(", ")})`;
     return { lo, hi, zones, frac, gradient };
   }
 
@@ -205,9 +205,9 @@
     const lo = t.low_cm - 60, hi = t.high_cm + 60, span = hi - lo;
     const pct = (v) => ((Math.min(hi, Math.max(lo, v)) - lo) / span) * 100;
     const zones = [
-      ["var(--stop-zone)", lo, t.low_cm], ["var(--caution-zone)", t.low_cm, t.low_cm + t.margin_cm],
-      ["var(--ok-zone)", t.low_cm + t.margin_cm, t.high_cm - t.margin_cm],
-      ["var(--caution-zone)", t.high_cm - t.margin_cm, t.high_cm], ["var(--stop-zone)", t.high_cm, hi],
+      ["var(--stop-light)", lo, t.low_cm], ["var(--caution-light)", t.low_cm, t.low_cm + t.margin_cm],
+      ["var(--ok-light)", t.low_cm + t.margin_cm, t.high_cm - t.margin_cm],
+      ["var(--caution-light)", t.high_cm - t.margin_cm, t.high_cm], ["var(--stop-light)", t.high_cm, hi],
     ];
     $("scale-bar").style.background = `linear-gradient(to right, ${zones.map(([c, a, b]) => `${c} ${pct(a)}% ${pct(b)}%`).join(", ")})`;
     const ticks = $("scale-ticks");
@@ -304,7 +304,7 @@
     ];
     for (const [color, a, b] of zones) {
       const top = clampY(b), bottom = clampY(a);
-      if (bottom - top > 0.5) zoneLayer.append(svg("rect", { x: m.left, y: top, width: plotR - m.left, height: bottom - top, style: `fill: var(${color}); opacity: 0.45` }));
+      if (bottom - top > 0.5) zoneLayer.append(svg("rect", { x: m.left, y: top, width: plotR - m.left, height: bottom - top, style: `fill: var(${color}); opacity: 0.7` }));
     }
 
     // Grid and y labels
@@ -760,6 +760,31 @@
     });
   }
 
+  function setupTheme() {
+    const btn = $("theme-toggle");
+    const root = document.documentElement;
+    const sync = () => {
+      const dark = root.getAttribute("data-theme") === "dark";
+      btn.setAttribute("aria-pressed", String(dark));
+      btn.setAttribute("aria-label", dark ? "Helle Darstellung einschalten" : "Dunkle Darstellung einschalten");
+      btn.title = dark ? "Hell" : "Dunkel";
+    };
+    btn.addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("neckar.theme", next); } catch (e) { /* ignore */ }
+      sync();
+    });
+    // Without a saved choice, follow changes of the device setting.
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    media.addEventListener("change", (ev) => {
+      let saved = null;
+      try { saved = localStorage.getItem("neckar.theme"); } catch (e) { /* ignore */ }
+      if (!saved) { root.setAttribute("data-theme", ev.matches ? "dark" : "light"); sync(); }
+    });
+    sync();
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     const syncHours = bindSegmented("range-control", "hours", (v) => {
       state.hours = Number(v);
@@ -772,6 +797,7 @@
     syncHours(state.hours);
     syncView(state.view);
     setupFeedback();
+    setupTheme();
     loadGeo();
     let resizeTimer = null;
     window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.data) { renderChart(); renderGeoMap(state.data); } }, 150); });
