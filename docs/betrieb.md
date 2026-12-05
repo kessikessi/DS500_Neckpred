@@ -9,7 +9,7 @@ Wie die Pipeline mit Datenbank und Dashboard lokal und auf dem Server läuft. Vo
 | `db` | PostgreSQL 16, Daten im Volume `pgdata` |
 | `migrate` | läuft bei jedem Start einmal, legt Datenbankbenutzer an oder aktualisiert ihre Passwörter und spielt neue Migrationen aus `db/migrations/` ein |
 | `scheduler` | startet die Jobs aus `docker/schedule.txt` (Zeiten in UTC), unter anderem `ingest` alle 15 Minuten |
-| `dashboard` | Dash-Oberfläche, liest Prognosen und darf nur Feedback schreiben |
+| `dashboard` | Webseite (FastAPI und JavaScript), liest Messwerte, Prognosen und Wetter und darf nur Feedback schreiben |
 | `caddy` | nur auf dem Server, HTTPS mit automatischem Zertifikat |
 | `backup` | nur auf dem Server, nächtlicher `pg_dump`, 14 Tage aufbewahrt |
 
@@ -19,7 +19,7 @@ Datenbankbenutzer
 |---|---|
 | `neckar_admin` (Name aus `.env`) | Superuser, nur für `migrate` und Backups |
 | `neckar_pipeline` | besitzt alle Tabellen, wird von allen Jobs genutzt |
-| `neckar_dashboard` | liest `core`, `ml` und Job-Läufe, schreibt nur `ops.feedback` |
+| `neckar_dashboard` | liest `core`, `ml`, die Wettervorhersagen und Job-Läufe, schreibt nur `ops.feedback` |
 | `betreuer` (Name aus `.env`) | liest alles außer den E-Mail-Adressen im Feedback |
 
 ## Lokal
@@ -103,7 +103,7 @@ Der Job `ingest` läuft alle 15 Minuten (7, 22, 37 und 52 Minuten nach der volle
 | LUBW-Pegel | Wasserstand und Abfluss von Kirchentellinsfurt, Horb, Oberndorf, Rottweil, Pfäffingen (Ammer), Tübingen (Steinlach) | Datei `js/hvz-data-peg-db.js` der Hochwasservorhersagezentrale, immer nur der neueste Wert | alle 15 Minuten |
 | DWD | Niederschlag und Lufttemperatur der Stationen 02074, 03278, 03402, 04931, 06275 | 10-Minuten-Dateien `now` auf opendata.dwd.de, zu Stundenwerten zusammengefasst | mehrmals pro Stunde |
 | DWD stündlich | dieselben Größen als offizielle Stundenwerte, etwa 500 Tage zurück | `hourly/.../recent` auf opendata.dwd.de, täglich um 09:41 UTC mit `ingest --only dwd_recent` | einmal am Tag |
-| Open-Meteo | Temperatur, Niederschlag, Niederschlagswahrscheinlichkeit für den Gitterpunkt Tübingen, 2 Tage zurück und 4 Tage voraus | api.open-meteo.com | stündlich |
+| Open-Meteo | Temperatur, Niederschlag, Niederschlagswahrscheinlichkeit und Wind (Geschwindigkeit, Richtung, Böen) für den Gitterpunkt Tübingen, 2 Tage zurück und 4 Tage voraus | api.open-meteo.com | stündlich |
 
 Welche Stationen abgefragt werden, steht in `core.station` (Migration `V002`). Eine neue Station kommt über eine neue Migration dazu, nicht über Code.
 

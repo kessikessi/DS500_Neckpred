@@ -63,7 +63,8 @@ def test_predict_refuses_stale_data(database):
 
 @needs_db
 def test_dashboard_reads_forecast_from_database(database, monkeypatch):
-    from app.data_provider import DatabaseProvider
+    """The page data (app/data.py) reads what ``neckar predict`` wrote, as the dashboard user."""
+    from app import config, data
 
     with psycopg.connect(database["pipeline"].conninfo()) as conn:
         _history(conn, NOW - timedelta(minutes=12))
@@ -73,9 +74,11 @@ def test_dashboard_reads_forecast_from_database(database, monkeypatch):
     for key, value in {"HOST": target.host, "PORT": str(target.port), "NAME": target.dbname,
                        "USER": target.user, "PASSWORD": target.password}.items():
         monkeypatch.setenv(f"NECKAR_DB_{key}", value)
-    bundle = DatabaseProvider().get_latest()
-    assert bundle.issued_at == datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
-    assert len(bundle.forecast) == 12 and not bundle.observed.empty
-    assert bundle.observed["time"].max() == NOW - timedelta(minutes=12)
-    assert bundle.is_placeholder is False and "Übergangsmodell" in bundle.note
-    assert str(bundle.forecast["time"].dt.tz) == "UTC"
+    monkeypatch.setattr(config, "DATA_PROVIDER", "database")
+    snap = data.snapshot(NOW)
+    forecast = snap["forecast"]
+    assert forecast["issued_at"] == "2026-12-05T12:00:00Z"
+    assert len(forecast["points"]) == 12 and [lead["hours"] for lead in forecast["leads"]] == [1, 3]
+    assert snap["history"][-1]["time"] == (NOW - timedelta(minutes=12)).isoformat().replace("+00:00", "Z")
+    assert snap["is_placeholder"] is False and "Übergangsmodell" in forecast["note"]
+    assert snap["weather"] is None  # no weather fetched in this test

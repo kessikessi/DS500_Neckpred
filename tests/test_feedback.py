@@ -76,9 +76,3 @@ def test_notify_forwards_without_email(database, monkeypatch):
     assert "Am Steg deutlich niedriger" in sent[0]["body"] and "geheim@example.org" not in sent[0]["body"]
     assert sent[0]["title"].startswith("Feedback: Vorhersage stimmt nicht")
 
-
-def test_dashboard_layout_builds():
-    """Importing the app builds the whole layout: invalid component arguments fail here, not on the server."""
-    import app.main
-
-    assert app.main.app.layout is not None

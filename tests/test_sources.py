@@ -108,11 +108,14 @@ def test_open_meteo_forecast_values():
             "temperature_2m": [4.2, None],
             "precipitation": [0.0, 0.3],
             "precipitation_probability": [10, 35],
+            "wind_speed_10m": [12.5, 14.0],
+            "wind_direction_10m": [225, 230],
         },
     }
     issued = datetime(2026, 12, 5, 10, tzinfo=UTC)
     values = open_meteo.forecasts_from_response(data, "om:tuebingen", issued)
-    assert len(values) == 5
+    assert len(values) == 9  # wind_gusts_10m is missing in this answer and simply skipped
+    assert ForecastValue("om:tuebingen", "wind_direction", issued, issued, 225.0, "open_meteo") in values
     assert ForecastValue("om:tuebingen", "precipitation", issued, datetime(2026, 12, 5, 11, tzinfo=UTC), 0.3, "open_meteo") in values
 
 
