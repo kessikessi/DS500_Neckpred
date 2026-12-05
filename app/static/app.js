@@ -550,14 +550,14 @@
 
   const GEO_LABELS = {
     // dx, dy relative to the marker, text anchor
-    "lubw:rottweil": [12, 4, "start"],
-    "lubw:oberndorf": [12, 4, "start"],
-    "lubw:horb": [0, 22, "middle"],
-    "lubw:pfaeffingen": [0, -26, "middle"],
-    "lubw:tuebingen-steinlach": [-12, 4, "end"],
-    "lubw:kirchentellinsfurt": [0, -30, "middle"],
+    "lubw:rottweil": [16, 0, "start"],
+    "lubw:oberndorf": [16, 0, "start"],
+    "lubw:horb": [0, 26, "middle"],
+    "lubw:pfaeffingen": [0, -30, "middle"],
+    "lubw:tuebingen-steinlach": [-16, 2, "end"],
+    "lubw:kirchentellinsfurt": [10, -34, "end"],
   };
-  const GEO_LABELS_MOBILE = { "lubw:kirchentellinsfurt": [8, -30, "end"], "lubw:tuebingen-steinlach": [-10, 10, "end"], "lubw:pfaeffingen": [-10, 4, "end"] };
+  const GEO_LABELS_MOBILE = { "lubw:kirchentellinsfurt": [10, -34, "end"], "lubw:tuebingen-steinlach": [-14, 12, "end"], "lubw:pfaeffingen": [-14, 0, "end"] };
   const TOWNS = [["Rottenburg", 48.4769, 8.935]];
 
   function renderGeoMap(d) {
@@ -583,11 +583,23 @@
     root.append(defs);
     const g = svg("g", { "clip-path": "url(#geo-clip)" });
     root.append(g);
+    box.replaceChildren(root); // attached early so labels can be measured
+    // Put a rounded chip behind a text element (measured after it is drawn).
+    const chip = (text, cls) => {
+      const b = text.getBBox();
+      const r = svg("rect", { x: b.x - 7, y: b.y - 4, width: b.width + 14, height: b.height + 8, rx: 8, class: cls });
+      text.parentNode.insertBefore(r, text);
+      return r;
+    };
     g.append(svg("rect", { x: 0, y: 0, width: W, height: H, class: "geo-bg" }));
 
     if (!mobile) for (const [name, la, lo] of TOWNS) {
       g.append(svg("circle", { cx: X(lo), cy: Y(la), r: 2.5, class: "geo-town-dot" }));
     }
+    for (const name of ["Steinlach", "Ammer"]) {
+      for (const chain of geoData.rivers[name] || []) g.append(svg("path", { d: pathOf(chain), class: "geo-casing", "stroke-width": 5 }));
+    }
+    for (const chain of geoData.rivers.Neckar || []) g.append(svg("path", { d: pathOf(chain), class: "geo-casing", "stroke-width": 7 }));
     for (const name of ["Steinlach", "Ammer"]) {
       for (const chain of geoData.rivers[name] || []) g.append(svg("path", { d: pathOf(chain), class: "geo-trib" }));
     }
@@ -613,8 +625,10 @@
     // Jetty
     const [jla, jlo] = geoData.jetty;
     const jx = X(jlo), jy = Y(jla);
-    g.append(svg("rect", { x: jx - 5, y: jy - 5, width: 10, height: 10, transform: `rotate(45 ${jx} ${jy})`, class: "geo-jetty" }));
-    g.append(svg("text", { x: mobile ? jx + 4 : jx + 2, y: jy + (mobile ? 18 : 20), "text-anchor": mobile ? "start" : "middle", class: "geo-jetty-label halo-geo" }, mobile ? "Steg" : "Steg Lustnau"));
+    g.append(svg("rect", { x: jx - 5.5, y: jy - 5.5, width: 11, height: 11, rx: 2, transform: `rotate(45 ${jx} ${jy})`, class: "geo-pin geo-jetty" }));
+    const jt = svg("text", { x: mobile ? jx + 6 : jx + 2, y: jy + (mobile ? 20 : 22), "text-anchor": mobile ? "start" : "middle", class: "geo-jetty-label" }, mobile ? "Steg" : "Steg Lustnau");
+    g.append(jt);
+    chip(jt, "geo-jetty-chip");
 
     // Gauges
     const byId = Object.fromEntries(d.upstream.map((s) => [s.station_id, s]));
@@ -625,15 +639,16 @@
       if (!s) continue;
       const x = X(lo), y = Y(la);
       const kind = s.kind || "neckar";
-      if (kind === "target") g.append(svg("circle", { cx: x, cy: y, r: 13, class: "geo-target-halo" }));
-      g.append(svg("circle", { cx: x, cy: y, r: kind === "target" ? 7 : 5.5, class: `geo-gauge ${kind}` }));
+      if (kind === "target") g.append(svg("circle", { cx: x, cy: y, r: 14, class: "geo-target-halo" }));
+      g.append(svg("circle", { cx: x, cy: y, r: kind === "target" ? 8 : kind === "tributary" ? 5.5 : 6.5, class: `geo-pin ${kind}` }));
       const [dx, dy, anchor] = (mobile && GEO_LABELS_MOBILE[id]) || GEO_LABELS[id] || [10, 4, "start"];
       const value = kind === "tributary"
         ? (isNum(s.discharge_m3s) ? `${num(s.discharge_m3s, 1)}${NB}m³/s` : "–")
         : (isNum(s.level_cm) ? cm(s.level_cm) : "–") + (s.trend ? ` ${s.trend.arrow}` : "");
-      const label = svg("text", { x: x + dx, y: y + dy, "text-anchor": anchor, class: "geo-label halo-geo" });
+      const label = svg("text", { x: x + dx, y: y + dy, "text-anchor": anchor, class: "geo-label" });
       label.append(svg("tspan", { class: "geo-name" }, s.name), svg("tspan", { x: x + dx, dy: 14, class: "geo-value" }, value));
       g.append(label);
+      chip(label, `geo-chip ${kind === "target" ? "target" : ""}`);
     }
 
     // North arrow, scale bar, attribution
@@ -645,8 +660,7 @@
     g.append(svg("path", { d: `M${sx},${sy - 4} V${sy} H${sx + km10} V${sy - 4}`, class: "geo-scale" }));
     g.append(svg("text", { x: sx + km10 / 2, y: sy - 7, "text-anchor": "middle", class: "geo-small" }, "10 km"));
     g.append(svg("text", { x: W - 8, y: H - 8, "text-anchor": "end", class: "geo-attr" }, geoData.attribution));
-    box.replaceChildren(root);
-    if (mobile) root.style.maxHeight = "none";
+
   }
 
   // ------------------------------------------------------------------- load

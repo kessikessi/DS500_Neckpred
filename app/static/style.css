@@ -19,9 +19,9 @@
   --faint: #8795a1;
   --line: #e1e6ec;
   --bg: #f2f4f7;
-  --ok: #2b6a2b;      --ok-light: #3f8a3f;      --ok-pale: #ecf6ec;      --ok-zone: #d3ead3;
-  --caution: #7a5200; --caution-light: #c88a00; --caution-pale: #fdf3df; --caution-zone: #f7e2ae;
-  --stop: #9b2c1a;    --stop-light: #c4452e;    --stop-pale: #fcebe6;    --stop-zone: #f4cbbd;
+  --ok: #1f6f4f;      --ok-light: #2f9468;      --ok-pale: #e9f5ef;      --ok-zone: #cfe9dc;
+  --caution: #7d5300; --caution-light: #d6971c; --caution-pale: #fdf5e4; --caution-zone: #f7e3b5;
+  --stop: #a3321f;    --stop-light: #d3553c;    --stop-pale: #fcede9;    --stop-zone: #f5d0c6;
   --serif: "PT Serif", Georgia, serif;
   --sans: "Raleway", "Helvetica Neue", Arial, sans-serif;
   --radius: 16px;
@@ -353,4 +353,100 @@ main > .card { animation-delay: 0.18s; }
 @media (max-width: 720px) {
   .status-card .status-detail { color: #fff; opacity: 0.9; }
 }
+
+/* ---------------------------------------------------------------------- */
+/* Refinement: shapes and colours of the building blocks                   */
+/* ---------------------------------------------------------------------- */
+:root { --pill: #eef2f6; --chip-shadow: 0 1px 2px rgba(16, 24, 40, 0.08), 0 2px 8px rgba(16, 24, 40, 0.06); }
+
+/* Toggles as pills with a raised active segment */
+.segmented { border: 0; border-radius: 999px; background: var(--pill); padding: 4px; gap: 2px; overflow: visible; }
+.segmented button { min-height: 36px; border-radius: 999px; padding: 6px 14px; color: var(--muted); font-weight: 600; transition: background 0.15s, color 0.15s, box-shadow 0.15s; }
+.segmented button + button { border-left: 0; }
+.segmented button:hover { background: rgba(255, 255, 255, 0.6); color: var(--ink); }
+.segmented button[aria-pressed="true"] { background: #fff; color: var(--navy); box-shadow: var(--chip-shadow); }
+
+/* Buttons */
+.button { border-radius: 12px; box-shadow: 0 1px 2px rgba(13, 95, 148, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.15); transition: background 0.15s, transform 0.1s; }
+.button:active { transform: translateY(1px); }
+.button.secondary { box-shadow: none; }
+
+/* Status badge: soft square with a light inner ring */
+.badge { border-radius: 22px; box-shadow: none !important; position: relative; }
+.badge::after { content: ""; position: absolute; inset: -7px; border-radius: 27px; border: 2px solid currentColor; opacity: 0.18; }
+[data-status="ok"] .badge { color: var(--ok-light); }
+[data-status="caution"] .badge { color: var(--caution-light); }
+[data-status="stop"] .badge { color: var(--stop-light); }
+
+/* Scale: slimmer bar, rounder marker */
+.scale-bar { height: 10px; border-radius: 5px; }
+.scale-marker { top: -7px; width: 18px; height: 24px; margin-left: -9px; border-radius: 9px; background: var(--navy); border: 3px solid #fff; }
+
+/* Distance boxes with an arrow in a tinted circle */
+.distance { position: relative; padding: 14px 16px; border-radius: 16px; background: #f6f8fa; border: 1px solid transparent; }
+.distance::before { position: absolute; right: 12px; top: 12px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 0.9rem; background: var(--blue-pale); color: var(--blue-dark); }
+.distance .d-label { padding-right: 30px; }
+#dist-low::before { content: "↓"; }
+#dist-high::before { content: "↑"; }
+#dist-low .d-label::before, #dist-high .d-label::before { content: none; }
+.distance[data-state="ok"]::before { background: var(--ok-pale); color: var(--ok); }
+.distance[data-state="near"] { border-color: transparent; }
+.distance[data-state="near"]::before { background: #fbe7bd; color: var(--caution); }
+.distance[data-state="over"] { border-color: transparent; }
+.distance[data-state="over"]::before { background: #f8d3ca; color: var(--stop); }
+
+/* Facts as two small tiles */
+.facts { border-top: 0; padding-top: 0; }
+.facts > div { background: #f6f8fa; border-radius: 14px; padding: 12px 14px; }
+
+/* Lead tiles: white with a status chip feel */
+.lead { border-radius: 16px; border: 1px solid var(--line); background: #fff; position: relative; padding: 16px; }
+.lead::before { content: ""; position: absolute; top: 16px; right: 16px; width: 10px; height: 10px; border-radius: 50%; background: var(--faint); }
+.lead[data-status="ok"] { background: linear-gradient(180deg, var(--ok-pale), #fff 70%); border-color: #d5eadf; }
+.lead[data-status="ok"]::before { background: var(--ok-light); box-shadow: 0 0 0 4px #d5eadf; }
+.lead[data-status="caution"] { background: linear-gradient(180deg, var(--caution-pale), #fff 70%); border-color: #f3e0b6; }
+.lead[data-status="caution"]::before { background: var(--caution-light); box-shadow: 0 0 0 4px #f3e0b6; }
+.lead[data-status="stop"] { background: linear-gradient(180deg, var(--stop-pale), #fff 70%); border-color: #f3d2ca; }
+.lead[data-status="stop"]::before { background: var(--stop-light); box-shadow: 0 0 0 4px #f3d2ca; }
+.mini { height: 6px; border-radius: 3px; margin-top: 10px; }
+.mini-band { top: -3px; height: 12px; border-radius: 6px; background: rgba(18, 127, 197, 0.22); }
+.mini-mark { top: -5px; width: 12px; height: 16px; margin-left: -6px; border-radius: 6px; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
+
+/* Weather: icons in white circles */
+.w-icon { width: 38px; height: 38px; padding: 9px; border-radius: 50%; background: #fff; box-shadow: var(--chip-shadow); margin-bottom: 8px; box-sizing: border-box; }
+.tag { padding: 5px 12px; background: #fff; border: 1px solid #d6e7f4; }
+
+/* Section icons a touch rounder */
+.h-icon { border-radius: 10px; }
+
+/* Chart legend keys as rounded swatches */
+.key { border-radius: 3px; }
+.key-zone-ok, .key-zone-caution, .key-zone-stop, .key-band { height: 12px; width: 12px; border-radius: 4px; }
+
+/* Map: chips and pins */
+.geo-bg { fill: #edf3f8; }
+.geo-casing { fill: none; stroke: #fff; stroke-linecap: round; stroke-linejoin: round; }
+.geo-neckar { stroke: #2f86c9; stroke-width: 3.2; }
+.geo-trib { stroke: #6fb0df; stroke-width: 2; }
+.geo-chip { fill: #fff; filter: drop-shadow(0 1px 1.5px rgba(16, 24, 40, 0.18)); }
+.geo-chip.target { fill: var(--navy); }
+.geo-chip.target + text .geo-name, .geo-chip.target + text { fill: #fff; }
+.geo-chip.target + text .geo-value { fill: #c9d8e6; }
+.geo-pin { stroke: #fff; stroke-width: 2.5; filter: drop-shadow(0 1px 1.5px rgba(16, 24, 40, 0.3)); }
+.geo-pin.neckar { fill: var(--navy); }
+.geo-pin.tributary { fill: #2f86c9; }
+.geo-pin.target { fill: var(--blue); }
+.geo-jetty { fill: #e07a1f; }
+.geo-jetty-chip { fill: #fff3e6; stroke: #f3c38f; stroke-width: 1; }
+
+/* Gauge list dots match the map pins */
+.station .dot { background: var(--navy); border: 3px solid #fff; box-shadow: 0 0 0 1px #c9d5e0; }
+.station.tributary .dot { background: #2f86c9; border-color: #fff; }
+
+@media (max-width: 720px) {
+  .controls .segmented button { padding: 6px 6px; }
+  .status-card .distance { background: rgba(255, 255, 255, 0.14); }
+  .status-card .distance::before { background: rgba(255, 255, 255, 0.22); color: #fff; }
+  .status-card .facts > div { background: rgba(255, 255, 255, 0.12); }
+  .status-card .badge::after { display: none; }
 }
