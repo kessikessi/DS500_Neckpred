@@ -141,10 +141,11 @@
     const card = $("status-card");
     const c = d.current;
     const t = d.thresholds;
-    renderGauge(t, c);
+    renderScale(t, c ? c.level_cm : null);
     if (!c) {
       card.dataset.status = "loading";
       $("status-label").textContent = "Keine Messwerte";
+      $("level").textContent = "–";
       $("status-detail").textContent = "";
       renderDistances(null, t);
       return;
@@ -153,6 +154,8 @@
     $("badge-path").setAttribute("d", BADGES[c.status.key] || BADGES.loading);
     $("status-label").textContent = c.status.label;
     $("status-detail").textContent = c.status.detail;
+    $("level").textContent = num(c.level_cm);
+    $("hero-trend").textContent = c.trend ? `${c.trend.arrow} ${c.trend.text}` : "";
     $("trend").textContent = trendText(c.trend);
     $("discharge").textContent = isNum(c.discharge_m3s) ? `${num(c.discharge_m3s, 1)}${NB}m³/s` : "–";
     renderDistances(c.level_cm, t);
@@ -197,50 +200,27 @@
     return { lo, hi, zones, frac, gradient };
   }
 
-  function renderGauge(t, c) {
-    const box = $("gauge");
-    const sc = scaleOf(t);
-    const W = 300, H = 184, cx = 150, cy = 156, r = 114;
-    const point = (f, rad = r) => [cx - rad * Math.cos(Math.PI * f), cy - rad * Math.sin(Math.PI * f)];
-    const arc = (f1, f2, rad = r) => {
-      const [x1, y1] = point(f1, rad), [x2, y2] = point(f2, rad);
-      return `M${x1.toFixed(1)},${y1.toFixed(1)} A${rad},${rad} 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`;
-    };
-    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
-    root.append(svg("path", { d: arc(0, 1), class: "g-track", fill: "none", "stroke-width": 26, "stroke-linecap": "round" }));
-    for (const [color, a, b] of sc.zones) {
-      root.append(svg("path", { d: arc(sc.frac(a), sc.frac(b)), fill: "none", style: `stroke: var(${color})`, "stroke-width": 18 }));
-    }
-    for (const v of [t.low_cm, t.high_cm]) {
-      const f = sc.frac(v);
-      const [x1, y1] = point(f, r - 13), [x2, y2] = point(f, r + 13), [tx, ty] = point(f, r + 26);
-      root.append(svg("line", { x1, y1, x2, y2, class: "g-tick", "stroke-width": 2 }));
-      root.append(svg("text", { x: tx, y: ty + 4, "text-anchor": "middle", class: "g-tick-label" }, num(v)));
-    }
-    root.append(svg("text", { x: cx - r, y: cy + 24, "text-anchor": "middle", class: "g-end" }, "zu niedrig"));
-    root.append(svg("text", { x: cx + r, y: cy + 24, "text-anchor": "middle", class: "g-end" }, "zu hoch"));
-    if (c) {
-      const value = svg("text", { x: cx, y: cy - 30, "text-anchor": "middle", class: "g-value" });
-      value.append(svg("tspan", {}, num(c.level_cm)), svg("tspan", { class: "g-unit", dx: 4 }, "cm"));
-      root.append(value);
-      root.append(svg("text", { x: cx, y: cy - 4, "text-anchor": "middle", class: "g-trend" },
-        c.trend ? `${c.trend.arrow} ${c.trend.text} in 3 h` : "Tendenz unbekannt"));
-      // Marker: drawn at the left end and rotated along the arc, so it can sweep in.
-      const g = svg("g", { class: "g-marker" });
-      g.append(svg("circle", { cx: cx - r, cy, r: 13, class: "g-marker-ring" }), svg("circle", { cx: cx - r, cy, r: 6, class: "g-marker-dot" }));
-      root.append(g);
-      const deg = sc.frac(c.level_cm) * 180;
-      const first = !box.dataset.drawn;
-      g.style.transform = `rotate(${first ? 0 : deg}deg)`;
-      g.style.transformOrigin = `${cx}px ${cy}px`;
-      if (first) requestAnimationFrame(() => requestAnimationFrame(() => { g.style.transform = `rotate(${deg}deg)`; }));
-      box.dataset.drawn = "1";
-      const { low, high } = distances(c.level_cm, t);
-      box.setAttribute("aria-label", `Wasserstand ${cm(c.level_cm)}, ${low >= 0 ? `${cm(low)} über der Untergrenze` : `${cm(-low)} unter der Untergrenze`}, ${high >= 0 ? `${cm(high)} unter der Obergrenze` : `${cm(-high)} über der Obergrenze`}.`);
-    } else {
-      root.append(svg("text", { x: cx, y: cy - 30, "text-anchor": "middle", class: "g-value" }, "–"));
-    }
-    box.replaceChildren(root);
+  function renderScale(t, level) {
+    // Scale from 60 cm below the lower to 60 cm above the upper limit.
+    const lo = t.low_cm - 60, hi = t.high_cm + 60, span = hi - lo;
+    const pct = (v) => ((Math.min(hi, Math.max(lo, v)) - lo) / span) * 100;
+    const zones = [
+      ["var(--stop-zone)", lo, t.low_cm], ["var(--caution-zone)", t.low_cm, t.low_cm + t.margin_cm],
+      ["var(--ok-zone)", t.low_cm + t.margin_cm, t.high_cm - t.margin_cm],
+      ["var(--caution-zone)", t.high_cm - t.margin_cm, t.high_cm], ["var(--stop-zone)", t.high_cm, hi],
+    ];
+    $("scale-bar").style.background = `linear-gradient(to right, ${zones.map(([c, a, b]) => `${c} ${pct(a)}% ${pct(b)}%`).join(", ")})`;
+    const ticks = $("scale-ticks");
+    ticks.replaceChildren(
+      el("span", { class: "num", style: `left:${pct(t.low_cm)}%` }, num(t.low_cm)),
+      el("span", { class: "num", style: `left:${pct(t.high_cm)}%` }, num(t.high_cm)),
+      el("span", { class: "zone", style: `left:${pct((lo + t.low_cm) / 2)}%` }, "zu niedrig"),
+      el("span", { class: "zone", style: `left:${pct((t.low_cm + t.high_cm) / 2)}%` }, "ruderbar"),
+      el("span", { class: "zone", style: `left:${pct((t.high_cm + hi) / 2)}%` }, "zu hoch"),
+    );
+    const marker = $("scale-marker");
+    marker.style.display = isNum(level) ? "block" : "none";
+    if (isNum(level)) { marker.style.left = `${pct(level)}%`; $("scale-bubble").textContent = cm(level); }
   }
 
   function renderFresh() {
@@ -528,6 +508,8 @@
     $("w-source").textContent = `Quelle: Open-Meteo, Vorhersage von ${time(w.issued_at)} Uhr`;
   }
 
+  const MOUTHS = { "lubw:tuebingen-steinlach": "Pegel Tübingen, mündet in Tübingen", "lubw:pfaeffingen": "Pegel Pfäffingen, mündet in Lustnau" };
+
   // ---------------------------------------------------------------- upstream
   function renderUpstream() {
     const d = state.data;
@@ -546,79 +528,125 @@
       const name = s.kind === "tributary" ? `+ ${s.name}` : s.name;
       let trend = "keine aktuellen Daten";
       if (s.time && minutesAgo(s.time) > 180) trend = `Stand ${time(s.time)} Uhr`;
-      else if (s.time) trend = s.kind === "tributary" ? "Zufluss in Tübingen" : s.trend ? `${s.trend.arrow} ${s.trend.text}` : "Tendenz unbekannt";
+      else if (s.time) trend = s.kind === "tributary" ? (MOUTHS[s.station_id] || "Zufluss") : s.trend ? `${s.trend.arrow} ${s.trend.text}` : "Tendenz unbekannt";
       item(s.kind, name, parts.join(" · ") || "–", trend, s.trend && s.trend.text === "steigend" ? "up" : "");
     }
     const c = d.current;
-    renderFlowMap(d);
     item("target", "Kirchentellinsfurt",
       c ? [cm(c.level_cm), isNum(c.discharge_m3s) ? `${num(c.discharge_m3s, 1)}${NB}m³/s` : ""].filter(Boolean).join(" · ") : "–",
       "Pegel für diese Seite");
   }
 
 
-  // Desktop: the gauges as a schematic river from Rottweil to Kirchentellinsfurt.
-  function renderFlowMap(d) {
-    const box = $("flow-map");
-    const W = box.parentElement.clientWidth - 56;
-    box.replaceChildren();
-    box.classList.toggle("on", !MOBILE.matches && W >= 760);
-    if (!box.classList.contains("on")) return;
-    const H = 230, y0 = 112;
-    const root = svg("svg", { viewBox: `0 0 ${W} ${H}` });
+  // Map of the rivers with the real courses (OpenStreetMap) and gauge positions (LUBW).
+  let geoData = null;
+  async function loadGeo() {
+    try {
+      const res = await fetch("/static/rivers.json");
+      if (res.ok) geoData = await res.json();
+    } catch (e) { geoData = null; }
+    if (state.data) renderGeoMap(state.data);
+  }
+
+  const GEO_LABELS = {
+    // dx, dy relative to the marker, text anchor
+    "lubw:rottweil": [12, 4, "start"],
+    "lubw:oberndorf": [12, 4, "start"],
+    "lubw:horb": [0, 22, "middle"],
+    "lubw:pfaeffingen": [0, -26, "middle"],
+    "lubw:tuebingen-steinlach": [-12, 4, "end"],
+    "lubw:kirchentellinsfurt": [0, -30, "middle"],
+  };
+  const GEO_LABELS_MOBILE = { "lubw:kirchentellinsfurt": [8, -30, "end"], "lubw:tuebingen-steinlach": [-10, 10, "end"], "lubw:pfaeffingen": [-10, 4, "end"] };
+  const TOWNS = [["Rottenburg", 48.4769, 8.935]];
+
+  function renderGeoMap(d) {
+    const box = $("geo");
+    if (!geoData) { box.hidden = true; return; }
+    box.hidden = false;
+    const W = Math.max(280, box.clientWidth);
+    const mobile = MOBILE.matches;
+    const lat0 = 48.14, lat1 = 48.6, lon0 = 8.53, lon1 = 9.18;
+    const cos = Math.cos(((lat0 + lat1) / 2) * Math.PI / 180);
+    const pad = 16;
+    const k = (W - 2 * pad) / ((lon1 - lon0) * cos);
+    const H = Math.round((lat1 - lat0) * k + 2 * pad);
+    const X = (lon) => pad + (lon - lon0) * cos * k;
+    const Y = (lat) => pad + (lat1 - lat) * k;
+    const pathOf = (pts) => "M" + pts.map(([la, lo]) => `${X(lo).toFixed(1)},${Y(la).toFixed(1)}`).join("L");
+
+    const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": box.getAttribute("aria-label") });
+    const defs = svg("defs");
+    const clip = svg("clipPath", { id: "geo-clip" });
+    clip.append(svg("rect", { x: 0, y: 0, width: W, height: H, rx: 12 }));
+    defs.append(clip);
+    root.append(defs);
+    const g = svg("g", { "clip-path": "url(#geo-clip)" });
+    root.append(g);
+    g.append(svg("rect", { x: 0, y: 0, width: W, height: H, class: "geo-bg" }));
+
+    if (!mobile) for (const [name, la, lo] of TOWNS) {
+      g.append(svg("circle", { cx: X(lo), cy: Y(la), r: 2.5, class: "geo-town-dot" }));
+    }
+    for (const name of ["Steinlach", "Ammer"]) {
+      for (const chain of geoData.rivers[name] || []) g.append(svg("path", { d: pathOf(chain), class: "geo-trib" }));
+    }
+    for (const chain of geoData.rivers.Neckar || []) g.append(svg("path", { d: pathOf(chain), class: "geo-neckar" }));
+
+    // Flow arrows on the longest Neckar chain
+    const main = (geoData.rivers.Neckar || []).reduce((a, b) => (b.length > a.length ? b : a), []);
+    for (const f of [0.18, 0.42, 0.66, 0.9]) {
+      const i = Math.floor(f * (main.length - 2));
+      const [a, b] = [main[i], main[i + 2]];
+      if (!a || !b) continue;
+      const ang = Math.atan2(Y(b[0]) - Y(a[0]), X(b[1]) - X(a[1])) * 180 / Math.PI;
+      const cx = X(a[1]), cy = Y(a[0]);
+      g.append(svg("path", { d: "M-4,-4 L1,0 L-4,4", class: "geo-arrow", transform: `translate(${cx.toFixed(1)},${cy.toFixed(1)}) rotate(${ang.toFixed(0)})` }));
+    }
+
+    // River names
+    const rlabel = (text, la, lo, cls = "geo-river") => g.append(svg("text", { x: X(lo), y: Y(la), class: `${cls} halo-geo` }, text));
+    rlabel("Neckar", 48.335, 8.6);
+    if (!mobile) g.append(svg("text", { x: X(9.045), y: Y(48.536), "text-anchor": "middle", class: "geo-town halo-geo" }, "Tübingen"));
+    if (!mobile) for (const [name, la, lo] of TOWNS) g.append(svg("text", { x: X(lo) + 5, y: Y(la) + (name === "Tübingen" ? -6 : 14), class: "geo-town halo-geo" }, name));
+
+    // Jetty
+    const [jla, jlo] = geoData.jetty;
+    const jx = X(jlo), jy = Y(jla);
+    g.append(svg("rect", { x: jx - 5, y: jy - 5, width: 10, height: 10, transform: `rotate(45 ${jx} ${jy})`, class: "geo-jetty" }));
+    g.append(svg("text", { x: mobile ? jx + 4 : jx + 2, y: jy + (mobile ? 18 : 20), "text-anchor": mobile ? "start" : "middle", class: "geo-jetty-label halo-geo" }, mobile ? "Steg" : "Steg Lustnau"));
+
+    // Gauges
     const byId = Object.fromEntries(d.upstream.map((s) => [s.station_id, s]));
     const c = d.current;
-    const main = [
-      { s: byId["lubw:rottweil"], f: 0.07 }, { s: byId["lubw:oberndorf"], f: 0.27 }, { s: byId["lubw:horb"], f: 0.47 },
-      { s: { name: "Kirchentellinsfurt", level_cm: c && c.level_cm, discharge_m3s: c && c.discharge_m3s, time: c && c.time, trend: c && c.trend }, f: 0.92, target: true },
-    ];
-    const tribs = [{ s: byId["lubw:tuebingen-steinlach"], f: 0.64 }, { s: byId["lubw:pfaeffingen"], f: 0.78 }];
+    byId["lubw:kirchentellinsfurt"] = { name: "Kirchentellinsfurt", kind: "target", level_cm: c && c.level_cm, discharge_m3s: c && c.discharge_m3s, time: c && c.time, trend: c && c.trend };
+    for (const [id, [la, lo]] of Object.entries(geoData.gauges)) {
+      const s = byId[id];
+      if (!s) continue;
+      const x = X(lo), y = Y(la);
+      const kind = s.kind || "neckar";
+      if (kind === "target") g.append(svg("circle", { cx: x, cy: y, r: 13, class: "geo-target-halo" }));
+      g.append(svg("circle", { cx: x, cy: y, r: kind === "target" ? 7 : 5.5, class: `geo-gauge ${kind}` }));
+      const [dx, dy, anchor] = (mobile && GEO_LABELS_MOBILE[id]) || GEO_LABELS[id] || [10, 4, "start"];
+      const value = kind === "tributary"
+        ? (isNum(s.discharge_m3s) ? `${num(s.discharge_m3s, 1)}${NB}m³/s` : "–")
+        : (isNum(s.level_cm) ? cm(s.level_cm) : "–") + (s.trend ? ` ${s.trend.arrow}` : "");
+      const label = svg("text", { x: x + dx, y: y + dy, "text-anchor": anchor, class: "geo-label halo-geo" });
+      label.append(svg("tspan", { class: "geo-name" }, s.name), svg("tspan", { x: x + dx, dy: 14, class: "geo-value" }, value));
+      g.append(label);
+    }
 
-    // River: a gentle wave from the first to the last gauge, then an arrow.
-    const xs = 0.04 * W, xe = 0.97 * W, n = 8;
-    let dPath = `M${xs},${y0}`;
-    for (let i = 0; i < n; i++) {
-      const a = xs + ((xe - xs) * i) / n, b = xs + ((xe - xs) * (i + 1)) / n;
-      dPath += ` C${a + (b - a) / 3},${y0 + (i % 2 ? 5 : -5)} ${a + (2 * (b - a)) / 3},${y0 + (i % 2 ? 5 : -5)} ${b},${y0}`;
-    }
-    for (const t of tribs) {
-      const xj = t.f * W;
-      root.append(svg("path", { d: `M${xj - 46},${y0 + 70} C${xj - 40},${y0 + 30} ${xj - 12},${y0 + 10} ${xj},${y0}`, fill: "none", style: "stroke: var(--river)", "stroke-width": 4, "stroke-linecap": "round" }));
-    }
-    root.append(svg("path", { d: dPath, fill: "none", style: "stroke: var(--river)", "stroke-width": 7, "stroke-linecap": "round" }));
-    root.append(svg("path", { d: `M${xe - 2},${y0 - 9} L${xe + 12},${y0} L${xe - 2},${y0 + 9} Z`, style: "fill: var(--blue)" }));
-
-    const label = (x, yTop, lines, cls) => {
-      const anchor = x < 90 ? "start" : x > W - 90 ? "end" : "middle";
-      const tx = anchor === "start" ? x - 8 : anchor === "end" ? x + 8 : x;
-      const g = svg("g", { class: cls || "" });
-      lines.forEach(([text, klass], i) => { if (text) g.append(svg("text", { x: tx, y: yTop + i * 18, "text-anchor": anchor, class: klass }, text)); });
-      root.append(g);
-    };
-    const values = (s, tributary) => {
-      const parts = [];
-      if (!tributary && isNum(s.level_cm)) parts.push(cm(s.level_cm));
-      if (isNum(s.discharge_m3s)) parts.push(`${num(s.discharge_m3s, 1)}${NB}m³/s`);
-      return parts.join(" · ") || "–";
-    };
-    const trendLine = (s) => !s.time ? ["keine aktuellen Daten", "st-trend"]
-      : minutesAgo(s.time) > 180 ? [`Stand ${time(s.time)} Uhr`, "st-trend"]
-      : s.trend ? [`${s.trend.arrow} ${s.trend.text}`, `st-trend ${s.trend.text === "steigend" ? "up" : ""}`] : ["Tendenz unbekannt", "st-trend"];
-
-    for (const m of main) {
-      if (!m.s) continue;
-      const x = m.f * W;
-      root.append(svg("circle", { cx: x, cy: y0, r: m.target ? 10 : 7, style: m.target ? "fill: var(--blue)" : "fill: #fff; stroke: var(--blue-dark)", "stroke-width": m.target ? 0 : 3 }));
-      if (m.target) root.append(svg("circle", { cx: x, cy: y0, r: 16, style: "fill: var(--blue)", opacity: 0.15 }));
-      label(x, y0 - 64, [[m.s.name, "st-name"], [values(m.s, false), "st-val"], m.target ? ["Pegel für diese Seite", "st-trend up"] : trendLine(m.s)], m.target ? "target" : "");
-    }
-    for (const t of tribs) {
-      if (!t.s) continue;
-      const x = t.f * W - 46;
-      root.append(svg("circle", { cx: x, cy: y0 + 70, r: 5, style: "fill: #fff; stroke: var(--river)", "stroke-width": 3 }));
-      label(x, y0 + 94, [[`${t.s.name} (Zufluss)`, "st-name"], [values(t.s, true), "st-val"]]);
-    }
-    box.append(root);
+    // North arrow, scale bar, attribution
+    const nx = 24, ny = 26;
+    g.append(svg("path", { d: `M${nx},${ny - 12} L${nx + 6},${ny + 4} L${nx},${ny} L${nx - 6},${ny + 4} Z`, class: "geo-north" }));
+    g.append(svg("text", { x: nx, y: ny + 18, "text-anchor": "middle", class: "geo-small" }, "N"));
+    const km10 = (10 / 111.32) * k; // 10 km in pixels (latitude degrees)
+    const sx = W - 16 - km10, sy = H - 24;
+    g.append(svg("path", { d: `M${sx},${sy - 4} V${sy} H${sx + km10} V${sy - 4}`, class: "geo-scale" }));
+    g.append(svg("text", { x: sx + km10 / 2, y: sy - 7, "text-anchor": "middle", class: "geo-small" }, "10 km"));
+    g.append(svg("text", { x: W - 8, y: H - 8, "text-anchor": "end", class: "geo-attr" }, geoData.attribution));
+    box.replaceChildren(root);
+    if (mobile) root.style.maxHeight = "none";
   }
 
   // ------------------------------------------------------------------- load
@@ -656,6 +684,7 @@
     renderLeads();
     renderWeather();
     renderUpstream();
+    renderGeoMap(state.data);
   }
 
   // ------------------------------------------------------------ interaction
@@ -724,8 +753,9 @@
     syncHours(state.hours);
     syncView(state.view);
     setupFeedback();
+    loadGeo();
     let resizeTimer = null;
-    window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.data) { renderChart(); renderFlowMap(state.data); } }, 150); });
+    window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (state.data) { renderChart(); renderGeoMap(state.data); } }, 150); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden) load(); });
     setInterval(() => { if (state.data) { renderFresh(); renderAlerts(); } }, 60000);
     load();

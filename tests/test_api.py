@@ -28,6 +28,14 @@ def test_page_and_static_files(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_river_map_data_matches_the_gauges(client):
+    geo = client.get("/static/rivers.json").json()
+    assert set(geo["gauges"]) == {s for s, _, _ in config.UPSTREAM} | {config.TARGET_STATION}
+    assert {"Neckar", "Steinlach", "Ammer"} <= set(geo["rivers"]) and "OpenStreetMap" in geo["attribution"]
+    for lat, lon in geo["gauges"].values():
+        assert 48.1 < lat < 48.6 and 8.5 < lon < 9.2
+
+
 def test_dashboard_json(client):
     body = client.get("/api/dashboard").json()
     assert body["source"] == "dummy" and body["refresh_seconds"] == config.REFRESH_SECONDS

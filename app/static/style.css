@@ -92,10 +92,23 @@ main.wrap { margin-top: -60px; position: relative; padding-top: 0; padding-botto
 
 /* Status */
 .status-head { display: flex; align-items: center; gap: 20px; }
-.badge { width: 56px; height: 56px; border-radius: 20px; background: #e4e9ef; display: grid; place-items: center; flex-shrink: 0; }
+.badge { width: 64px; height: 64px; border-radius: 20px; background: #e4e9ef; display: grid; place-items: center; flex-shrink: 0; }
 .badge svg { width: 34px; height: 34px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
-.status-label { font-family: var(--serif); font-size: 1.55rem; font-weight: 700; color: var(--muted); line-height: 1.15; }
-.status-detail { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+.status-label { font-family: var(--serif); font-size: 1.45rem; font-weight: 700; color: var(--muted); line-height: 1.15; }
+.status-detail { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+.level { line-height: 1; margin-top: 6px; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+#level { font-size: 3.6rem; font-weight: 700; letter-spacing: -0.02em; }
+.unit { font-size: 1.25rem; color: var(--muted); }
+.hero-trend { display: none; }
+.scale { display: flex; flex-direction: column; gap: 8px; padding-top: 30px; }
+.scale-bar { position: relative; height: 14px; border-radius: 7px; background: var(--line); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06); }
+.scale-marker { position: absolute; top: -5px; width: 8px; height: 24px; margin-left: -4px; background: var(--navy); border: 2px solid #fff; border-radius: 4px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); display: none; }
+.scale-bubble { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--navy); color: #fff; font-size: 0.75rem; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.scale-bubble::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -4px; border: 4px solid transparent; border-top-color: var(--navy); }
+.scale-ticks { position: relative; height: 34px; font-size: 0.75rem; color: var(--muted); }
+.scale-ticks span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.scale-ticks .num { top: 0; font-weight: 700; color: var(--ink); }
+.scale-ticks .zone { top: 16px; }
 [data-status="ok"] .badge { background: var(--ok-light); box-shadow: 0 0 0 6px var(--ok-pale); }
 [data-status="ok"] .status-label { color: var(--ok); }
 [data-status="caution"] .badge { background: var(--caution-light); box-shadow: 0 0 0 6px var(--caution-pale); }
@@ -173,19 +186,47 @@ dd.big { font-size: 1.6rem; font-weight: 700; line-height: 1.25; white-space: no
 .wind { display: flex; align-items: center; gap: 6px; }
 .wind-arrow { width: 20px; height: 20px; fill: none; stroke: var(--navy); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 
-/* Upstream: horizontal on desktop */
-.flow { list-style: none; margin: 0; padding: 0 0 30px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; position: relative; }
-.flow::after { content: ""; position: absolute; left: 8%; right: 8%; bottom: 12px; height: 4px; border-radius: 2px; background: var(--river); }
-.flow::before { content: ""; position: absolute; right: 8%; bottom: 6px; border-left: 14px solid var(--blue); border-top: 8px solid transparent; border-bottom: 8px solid transparent; margin-right: -10px; }
-.station { padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 2px; background: #fff; }
-.station .dot { display: none; }
-.station .name { font-weight: 700; }
+/* Upstream: map plus list */
+.up-body { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.geo { flex: 1 1 440px; min-width: 0; margin: 0; }
+.geo svg { display: block; width: 100%; height: auto; }
+.geo-bg { fill: #eef3f7; }
+.geo-neckar { fill: none; stroke: #3d8fd0; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.geo-trib { fill: none; stroke: #7fb8e2; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.geo-arrow { fill: none; stroke: #fff; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.geo text { font-family: var(--sans); }
+.halo-geo { paint-order: stroke; stroke: #eef3f7; stroke-width: 4px; stroke-linejoin: round; }
+.geo-river { font-size: 11px; font-style: italic; fill: #2f74ad; letter-spacing: 0.04em; }
+.geo-town { font-size: 11px; fill: var(--faint); }
+.geo-town-dot { fill: var(--faint); }
+.geo-gauge { fill: #fff; stroke: var(--navy); stroke-width: 2.5; }
+.geo-gauge.tributary { stroke: #2f74ad; }
+.geo-gauge.target { fill: var(--blue); stroke: #fff; stroke-width: 2.5; }
+.geo-target-halo { fill: var(--blue); opacity: 0.18; }
+.geo-label { font-size: 12px; fill: var(--ink); }
+.geo-name { font-weight: 700; }
+.geo-value { font-size: 11.5px; fill: var(--muted); }
+.geo-jetty { fill: #e07a1f; stroke: #fff; stroke-width: 2; }
+.geo-jetty-label { font-size: 11px; font-weight: 700; fill: #a34f05; }
+.geo-north { fill: var(--navy); }
+.geo-small { font-size: 10px; font-weight: 600; fill: var(--muted); }
+.geo-scale { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.geo-attr { font-size: 9px; fill: var(--faint); }
+
+.flow { flex: 1 1 300px; list-style: none; margin: 0; padding: 4px 0 0; display: flex; flex-direction: column; }
+.station { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 0 0 18px 28px; position: relative; }
+.station::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: -8px; width: 4px; background: var(--river); }
+.station:last-child::before { display: none; }
+.station .dot { position: absolute; left: 1px; top: 5px; width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid var(--navy); box-sizing: border-box; }
+.station .name { font-weight: 700; flex: 1 1 auto; }
 .station .values { font-size: 0.9rem; }
-.station .st-trend { font-size: 0.8rem; color: var(--muted); }
+.station .st-trend { font-size: 0.8rem; color: var(--muted); flex-basis: 100%; }
 .station .st-trend.up { color: var(--blue-dark); font-weight: 600; }
-.station.tributary { background: #f7f9fb; }
-.station.target { border: 2px solid var(--blue); background: var(--blue-pale); }
-.station.target .st-trend { color: var(--blue-dark); }
+.station.tributary .dot { border-color: #2f74ad; width: 12px; height: 12px; left: 2px; }
+.station.tributary .name { color: var(--muted); font-weight: 600; }
+.station.target { padding-bottom: 0; }
+.station.target .dot { background: var(--blue); border-color: var(--blue); box-shadow: 0 0 0 4px rgba(18, 127, 197, 0.2); }
+.station.target .name, .station.target .st-trend { color: var(--blue-dark); }
 
 /* FAQ */
 .faq { display: flex; flex-direction: column; }
@@ -245,6 +286,12 @@ dd.big { font-size: 1.6rem; font-weight: 700; line-height: 1.25; white-space: no
   .status-card[data-status="caution"] { background: var(--caution); }
   .status-card[data-status="stop"] { background: var(--stop); }
   .status-card .badge { display: none; }
+  #level { font-size: 4rem; }
+  .status-card .unit, .status-card .status-detail { color: #fff; opacity: 0.9; }
+  .hero-trend { display: inline; font-size: 1rem; margin-left: 6px; }
+  .status-card .scale-ticks span { color: #fff; }
+  .status-card .scale-ticks .zone { opacity: 0.85; }
+  .status-card .scale-bar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.5); }
   .status-card .status-label { color: #fff !important; font-size: 2rem; line-height: 1.1; }
   .status-card .distance { background: rgba(255, 255, 255, 0.13); border-color: rgba(255, 255, 255, 0.25); }
   .status-card .distance[data-state] .d-value { color: #fff; }
@@ -266,18 +313,6 @@ dd.big { font-size: 1.6rem; font-weight: 700; line-height: 1.25; white-space: no
   .wind { gap: 4px; }
   .wind-arrow { width: 16px; height: 16px; }
 
-  .flow { grid-template-columns: 1fr; gap: 0; padding: 0; }
-  .flow::before, .flow::after { display: none; }
-  .station { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; border: 0; border-radius: 0; padding: 0 0 16px 28px; position: relative; background: none !important; }
-  .station::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: -8px; width: 4px; background: var(--river); }
-  .station:last-child::before { display: none; }
-  .station .dot { display: block; position: absolute; left: 1px; top: 5px; width: 14px; height: 14px; border-radius: 50%; background: var(--river); }
-  .station.tributary .dot { background: #fff; border: 2px solid var(--river); }
-  .station.target { padding-bottom: 0; border: 0; }
-  .station.target .dot { background: var(--blue); }
-  .station .name { flex: 1 1 auto; }
-  .station.tributary .name { color: var(--muted); font-weight: 600; }
-  .station .st-trend { flex-basis: 100%; }
   .feedback-intro .button { width: 100%; }
   .fb-actions .button { flex: 1 1 0; }
 }
@@ -294,37 +329,11 @@ dd.big { font-size: 1.6rem; font-weight: 700; line-height: 1.25; white-space: no
   .card { box-shadow: none; break-inside: avoid; }
 }
 
-/* Upstream river map (desktop, drawn by app.js) */
-.flow-map { display: none; }
-.flow-map.on { display: block; }
-.flow-map.on + .flow { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); padding: 0; }
-.flow-map svg { display: block; width: 100%; height: 230px; }
-.flow-map text { font-family: var(--sans); font-size: 12px; fill: var(--muted); }
-.flow-map .st-name { font-size: 14px; font-weight: 700; fill: var(--ink); }
-.flow-map .st-val { font-size: 13px; fill: var(--ink); }
-.flow-map .st-trend.up { fill: var(--blue-dark); font-weight: 600; }
-.flow-map .target .st-name { fill: var(--blue-dark); }
-
 /* Chart labels */
 .chart .now-pill { fill: var(--navy); }
 .chart .now-pill-text { fill: #fff; font-size: 11px; font-weight: 700; }
 .chart .value-pill { fill: #fff; stroke: var(--ink); stroke-width: 1.5; }
 .chart .value-pill-text { fill: var(--ink); font-size: 12px; font-weight: 700; }
-
-/* Gauge */
-.gauge { display: flex; justify-content: center; margin: -4px 0 -6px; }
-.gauge svg { width: 100%; max-width: 340px; height: auto; overflow: visible; }
-.gauge .g-track { stroke: #eef1f5; }
-.gauge .g-tick { stroke: var(--navy); }
-.gauge text { font-family: var(--sans); fill: var(--muted); }
-.gauge .g-tick-label { font-size: 12px; font-weight: 700; fill: var(--ink); }
-.gauge .g-end { font-size: 11px; }
-.gauge .g-value { font-size: 54px; font-weight: 700; fill: var(--ink); letter-spacing: -0.02em; }
-.gauge .g-unit { font-size: 20px; font-weight: 400; fill: var(--muted); letter-spacing: 0; }
-.gauge .g-trend { font-size: 13px; font-weight: 600; }
-.gauge .g-marker { transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1); }
-.gauge .g-marker-ring { fill: #fff; stroke: var(--navy); stroke-width: 3; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.25)); }
-.gauge .g-marker-dot { fill: var(--navy); }
 
 /* Mini scale in the lead tiles */
 .mini { position: relative; height: 8px; border-radius: 4px; margin-top: 8px; }
@@ -339,14 +348,9 @@ main > .row:nth-of-type(2) > .card { animation-delay: 0.12s; }
 main > .card { animation-delay: 0.18s; }
 @media (prefers-reduced-motion: reduce) {
   main > .row > .card, main > .card { animation: none; }
-  .gauge .g-marker { transition: none; }
 }
 
 @media (max-width: 720px) {
-  .status-card .gauge .g-track { stroke: rgba(255, 255, 255, 0.15); }
-  .status-card .gauge text, .status-card .gauge .g-unit { fill: #fff; }
-  .status-card .gauge .g-end, .status-card .gauge .g-trend { fill: rgba(255, 255, 255, 0.9); }
-  .status-card .gauge .g-tick { stroke: #fff; }
-  .status-card .gauge .g-value { font-size: 60px; }
   .status-card .status-detail { color: #fff; opacity: 0.9; }
+}
 }
