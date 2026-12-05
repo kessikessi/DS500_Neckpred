@@ -2,15 +2,17 @@
 
 Runs every 15 minutes. Needs two settings in ``.env``
 
-* ``NECKAR_GITHUB_REPO``, for example ``kessikessi/DS500_Neckpred``
+* ``NECKAR_GITHUB_REPO``, a PRIVATE repository only for feedback, for
+  example ``kessikessi/DS500_Neckpred-feedback``
 * ``NECKAR_GITHUB_TOKEN``, a fine-grained token for that one repository with
   the permission "Issues: Read and write" and nothing else
 
 Without them the job does nothing and says so in ``ops.job_run``. The
 messages stay in ``ops.feedback`` and can be read there.
 
-The repository is public, so the issue holds the comment and the forecast
-context, but never the e-mail address. It only says whether one was given.
+Use a private repository: the dashboard promises that messages are not
+published. As a second safeguard the issue never contains the e-mail address,
+only whether one was given.
 """
 
 from __future__ import annotations

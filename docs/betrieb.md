@@ -134,8 +134,8 @@ Damit das Dashboard die Datenbank liest statt Platzhalterdaten, muss in der `.en
 Im Dashboard können Nutzer über das Formular "Fehler melden" eine Kategorie, einen Kommentar und freiwillig eine E-Mail-Adresse schicken. Mitgespeichert wird, welche Vorhersage gerade zu sehen war. Alles landet in `ops.feedback`.
 
 - **Spam-Schutz.** Ein unsichtbares Feld fängt einfache Bots ab. Pro Absender sind 5 Meldungen pro Stunde erlaubt, insgesamt 50. Die IP-Adresse wird nicht gespeichert, nur ein Prüfwert mit dem geheimen `NECKAR_FEEDBACK_SALT` aus der `.env`.
-- **Weiterleitung.** Der Job `notify-feedback` läuft alle 15 Minuten und legt für jede neue Meldung ein GitHub Issue an, ohne E-Mail-Adresse. Dafür braucht die `.env` `NECKAR_GITHUB_REPO` und `NECKAR_GITHUB_TOKEN`. Ohne Token bleibt alles in der Datenbank und `ops.job_run` vermerkt, wie viele Meldungen warten.
-- **Token anlegen.** Auf GitHub unter Settings, Developer settings, Personal access tokens, Fine-grained tokens ein Token nur für dieses Repository mit der Berechtigung "Issues: Read and write" erzeugen.
+- **Weiterleitung.** Der Job `notify-feedback` läuft alle 15 Minuten und legt für jede neue Meldung ein GitHub Issue an, ohne E-Mail-Adresse. Ziel ist ein **privates** Repo nur für Feedback (`kessikessi/DS500_Neckpred-feedback`), denn das Formular verspricht, dass Meldungen nicht veröffentlicht werden. Dafür braucht die `.env` `NECKAR_GITHUB_REPO` und `NECKAR_GITHUB_TOKEN`. Ohne Token bleibt alles in der Datenbank und `ops.job_run` vermerkt, wie viele Meldungen warten.
+- **Token anlegen.** Auf GitHub unter Settings, Developer settings, Personal access tokens, Fine-grained tokens ein Token nur für das Feedback-Repository mit der Berechtigung "Issues: Read and write" erzeugen. Wer das Repo beobachtet ("Watch"), bekommt jede neue Meldung per Mail.
 - **Meldungen lesen.** `docker compose exec db psql -U neckar_admin -d neckar -c "SELECT created_at, category, comment, contact_email FROM ops.feedback ORDER BY created_at DESC"`
 
 ## Historische Daten laden (bootstrap)
