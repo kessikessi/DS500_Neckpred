@@ -1,7 +1,7 @@
 """Central configuration for the dashboard.
 
 All values can be overridden with environment variables so that the same
-container image runs locally and on the bwCloud VM without code changes.
+container image runs locally and on the server without code changes.
 """
 
 from __future__ import annotations
@@ -28,9 +28,27 @@ SITE_LON = 9.083089
 # Timezone used for display only. All data is stored and passed around in UTC.
 DISPLAY_TZ = "Europe/Berlin"
 
-# Which data provider to use. "dummy" produces synthetic placeholder data.
-# Later: e.g. "database" once the forecast job writes to PostgreSQL.
+# Which data provider to use. "dummy" produces synthetic placeholder data,
+# "database" reads measurements and forecasts from PostgreSQL.
 DATA_PROVIDER = os.getenv("NECKAR_DATA_PROVIDER", "dummy")
+
+# Gauge whose measurements and forecasts are shown (station_id in core.station).
+TARGET_STATION = os.getenv("NECKAR_TARGET_STATION", "lubw:kirchentellinsfurt")
+TARGET_LABEL = "Pegel Kirchentellinsfurt (LUBW)"
+
+
+def db_conninfo() -> dict:
+    """Connection settings of the dashboard's database user (read at call time)."""
+    return {
+        "host": os.getenv("NECKAR_DB_HOST", "localhost"),
+        "port": int(os.getenv("NECKAR_DB_PORT", "5432")),
+        "dbname": os.getenv("NECKAR_DB_NAME", "neckar"),
+        "user": os.getenv("NECKAR_DB_USER", "neckar_dashboard"),
+        "password": os.getenv("NECKAR_DB_PASSWORD", ""),
+        "connect_timeout": 5,
+        "options": "-c TimeZone=UTC",
+        "application_name": "neckar-dashboard",
+    }
 
 # Rowing thresholds in cm. PLACEHOLDERS: to be agreed with the rowing club
 # (see docs/05-offene-punkte.md). Below LOW the jetty is dry, above HIGH the

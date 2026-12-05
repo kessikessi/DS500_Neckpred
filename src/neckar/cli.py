@@ -7,6 +7,7 @@ Commands
     ingest      fetch new values from LUBW, DWD and Open-Meteo, then validate
     bootstrap   load historical CSV files from a folder
     validate    run the plausibility checks again for the last days
+    predict     write the current forecast (transitional persistence model)
     heartbeat   minimal job that only records a run (checks the whole chain)
     status      show the newest job runs
 
@@ -87,6 +88,14 @@ def cmd_validate(args: argparse.Namespace) -> None:
     print("new quarantine rows: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
 
 
+def cmd_predict(_: argparse.Namespace) -> None:
+    from neckar.db import connect
+    from neckar.jobs import predict
+
+    with connect(config.pipeline_db()) as conn:
+        predict.run(conn)
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     from neckar.db import connect
 
@@ -122,6 +131,7 @@ def main(argv: list[str] | None = None) -> None:
     val = sub.add_parser("validate", help="run plausibility checks again")
     val.add_argument("--days", type=int, default=3)
     val.set_defaults(func=cmd_validate)
+    sub.add_parser("predict", help="write the current forecast").set_defaults(func=cmd_predict)
     sub.add_parser("heartbeat", help="record a test run").set_defaults(func=cmd_heartbeat)
     status = sub.add_parser("status", help="show the newest job runs")
     status.add_argument("--limit", type=int, default=20)
