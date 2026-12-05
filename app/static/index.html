@@ -25,6 +25,7 @@
     </div>
     <p class="fresh" id="fresh" data-state="loading"><span class="fresh-dot" aria-hidden="true"></span><span id="fresh-text">Daten werden geladen</span></p>
   </div>
+  <svg class="header-wave" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true"><path class="w1" d="M0 34c160-22 320-22 480 0s320 22 480 0 320-22 480 0v26H0z"/><path class="w2" d="M0 44c180-18 360-18 540 0s360 18 540 0 270-14 360-8v24H0z"/></svg>
 </header>
 
 <main id="main" class="wrap is-loading">
@@ -33,7 +34,7 @@
   <div class="row">
     <section class="card status-card" id="status-card" data-status="loading" aria-labelledby="status-label">
       <div class="status-head">
-        <div class="light" aria-hidden="true"></div>
+        <div class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path id="badge-path" d="M12 6v6l4 2"/></svg></div>
         <div class="status-text">
           <p class="status-label" id="status-label">Wird geladen</p>
           <p class="level"><span id="level">–</span><span class="unit">cm</span><span class="hero-trend" id="hero-trend"></span></p>
@@ -42,7 +43,7 @@
       </div>
 
       <div class="scale" aria-hidden="true">
-        <div class="scale-bar" id="scale-bar"><div class="scale-marker" id="scale-marker"></div></div>
+        <div class="scale-bar" id="scale-bar"><div class="scale-marker" id="scale-marker"><span class="scale-bubble" id="scale-bubble"></span></div></div>
         <div class="scale-ticks" id="scale-ticks"></div>
       </div>
 
@@ -61,7 +62,7 @@
     <section class="card chart-card" aria-labelledby="chart-title">
       <div class="card-head">
         <div>
-          <h2 id="chart-title">Verlauf und Vorhersage</h2>
+          <h2 id="chart-title"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19h16M5 15l4-5 4 3 6-7"/></svg></span>Verlauf und Vorhersage</h2>
           <p class="chart-summary" id="chart-summary"></p>
         </div>
         <div class="controls">
@@ -90,13 +91,13 @@
 
   <div class="row">
     <section class="card leads-card" aria-labelledby="leads-title">
-      <div class="card-head"><h2 id="leads-title">Die nächsten Stunden</h2><span class="tag" id="model-tag" hidden></span></div>
+      <div class="card-head"><h2 id="leads-title"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"/></svg></span>Die nächsten Stunden</h2><span class="tag" id="model-tag" hidden></span></div>
       <div class="leads" id="leads"></div>
       <p class="muted small" id="leads-note"></p>
     </section>
 
     <section class="card weather-card" aria-labelledby="weather-title">
-      <h2 id="weather-title">Wetter in Tübingen</h2>
+      <h2 id="weather-title"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .5-8A6 6 0 0 0 6 9.5 4.3 4.3 0 0 0 7 18z"/></svg></span>Wetter in Tübingen</h2>
       <dl class="weather">
         <div class="w-item">
           <svg class="w-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0z"/></svg>
@@ -117,15 +118,16 @@
 
   <section class="card upstream-card" aria-labelledby="upstream-title">
     <div>
-      <h2 id="upstream-title">Was flussaufwärts kommt</h2>
+      <h2 id="upstream-title"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 8c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/></svg></span>Was flussaufwärts kommt</h2>
       <p class="muted">Steigt der Neckar weiter oben, kommt das mit einigen Stunden Verzug in Tübingen an.</p>
     </div>
+    <div class="flow-map" id="flow-map" aria-hidden="true"></div>
     <ol class="flow" id="flow"></ol>
     <p class="muted small">Fließrichtung von Rottweil nach Kirchentellinsfurt. Steinlach und Ammer münden in Tübingen. Daten: LUBW.</p>
   </section>
 
   <section class="card faq-card" aria-labelledby="faq-title">
-    <h2 id="faq-title">Gut zu wissen</h2>
+    <h2 id="faq-title"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v5.5M12 7.5v.5"/></svg></span>Gut zu wissen</h2>
     <div class="faq">
       <details>
         <summary>Was bedeuten die Farben?</summary>
@@ -149,7 +151,7 @@
   <section class="card feedback-card" aria-labelledby="feedback-title">
     <div class="feedback-intro">
       <div>
-        <h2 id="feedback-title">Stimmt etwas nicht?</h2>
+        <h2 id="feedback-title"><span class="h-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg></span>Stimmt etwas nicht?</h2>
         <p class="muted">Wenn der Pegel am Steg anders aussieht als hier oder die Seite hakt, sagt uns Bescheid. Das hilft beim Verbessern des Modells.</p>
       </div>
       <button type="button" class="button" id="fb-open" aria-expanded="false" aria-controls="fb-form">Fehler melden</button>
