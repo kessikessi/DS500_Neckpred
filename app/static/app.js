@@ -156,7 +156,7 @@
     $("status-detail").textContent = c.status.detail;
     $("level").textContent = num(c.level_cm);
     $("hero-trend").textContent = c.trend ? `${c.trend.arrow} ${c.trend.text}` : "";
-    $("trend").textContent = trendText(c.trend);
+    $("trend").textContent = c.trend ? `${signed(c.trend.change)}${NB}cm` : "–";
     $("discharge").textContent = isNum(c.discharge_m3s) ? `${num(c.discharge_m3s, 1)}${NB}m³/s` : "–";
     renderDistances(c.level_cm, t);
   }
@@ -169,7 +169,7 @@
       const name = side === "low" ? "Untergrenze" : "Obergrenze";
       if (!isNum(value)) {
         box.removeAttribute("data-state");
-        label.textContent = `Bis zur ${name}`; value_.textContent = "–"; sub.textContent = `${name} ${cm(limit)}`;
+        label.textContent = side === "low" ? "Puffer nach unten" : "Puffer nach oben"; value_.textContent = "–"; sub.textContent = `${name} ${cm(limit)}`;
         return;
       }
       box.dataset.state = distState(value);
@@ -177,7 +177,7 @@
         label.textContent = side === "low" ? "Unter der Untergrenze" : "Über der Obergrenze";
         value_.textContent = cm(-value);
       } else {
-        label.textContent = `Bis zur ${name}`;
+        label.textContent = side === "low" ? "Puffer nach unten" : "Puffer nach oben";
         value_.textContent = cm(value);
       }
       sub.textContent = `${name} ${cm(limit)}`;
@@ -232,7 +232,9 @@
       return;
     }
     box.dataset.state = d.current.stale || state.error ? "old" : "ok";
-    $("fresh-text").textContent = `Messwert von ${time(d.current.time)} Uhr · ${ago(d.current.time)}`;
+    $("fresh-text").textContent = MOBILE.matches
+      ? `${time(d.current.time)} Uhr · ${ago(d.current.time)}`
+      : `Messwert von ${time(d.current.time)} Uhr · ${ago(d.current.time)}`;
   }
 
   function renderSummary() {
@@ -240,11 +242,14 @@
     const box = $("chart-summary");
     if (!d.current) { box.textContent = ""; return; }
     const { low, high } = distances(d.current.level_cm, d.thresholds);
+    const span = state.hours === 72 ? "3 Tage" : `${state.hours} Stunden`;
+    const ahead = d.forecast && d.forecast.leads.length ? Math.max(...d.forecast.leads.map((l) => l.hours)) : 0;
+    box.textContent = ahead ? `Gemessen in den letzten ${span}, erwartet für die nächsten ${ahead} Stunden.` : `Gemessen in den letzten ${span}.`;
     const parts = [`Jetzt ${cm(d.current.level_cm)}.`];
     if (low >= 0 && high >= 0) parts.push(`${cm(low)} über der Untergrenze, ${cm(high)} unter der Obergrenze.`);
     else if (low < 0) parts.push(`${cm(-low)} unter der Untergrenze.`);
     else parts.push(`${cm(-high)} über der Obergrenze.`);
-    box.textContent = parts.join(" ");
+    state.summary = parts.join(" ");
   }
 
   // ------------------------------------------------------------------- chart
@@ -262,7 +267,7 @@
 
     const mobile = MOBILE.matches;
     const width = Math.max(300, box.clientWidth);
-    const height = mobile ? 240 : 300;
+    const height = mobile ? 240 : 340;
     const m = { left: 36, right: mobile ? 44 : 56, top: 16, bottom: 26 };
     const end = Math.max(nowMs + 3600e3, ...fc.map((p) => Date.parse(p.time)));
     const values = [...hist.map((p) => p.level_cm), ...fc.flatMap((p) => [p.lower_cm ?? p.level_cm, p.upper_cm ?? p.level_cm])];
@@ -280,12 +285,12 @@
     const clampY = (v) => Math.min(plotB, Math.max(m.top, y(v)));
 
     const root = svg("svg", { class: "plot", viewBox: `0 0 ${width} ${height}`, role: "img",
-      "aria-label": `Wasserstand der letzten ${state.hours} Stunden und Vorhersage. ${$("chart-summary").textContent}` });
+      "aria-label": `Wasserstand der letzten ${state.hours} Stunden und Vorhersage. ${state.summary || ""}` });
     const defs = svg("defs");
     const clip = svg("clipPath", { id: "plot-area" });
     clip.append(svg("rect", { x: m.left, y: m.top, width: plotR - m.left, height: plotB - m.top, rx: 8 }));
     const grad = svg("linearGradient", { id: "measured-fill", x1: 0, x2: 0, y1: 0, y2: 1 });
-    grad.append(svg("stop", { offset: "0%", "stop-color": "#15283a", "stop-opacity": 0.08 }), svg("stop", { offset: "100%", "stop-color": "#15283a", "stop-opacity": 0 }));
+    grad.append(svg("stop", { offset: "0%", "stop-color": "#1d1d1f", "stop-opacity": 0.05 }), svg("stop", { offset: "100%", "stop-color": "#15283a", "stop-opacity": 0 }));
     defs.append(clip, grad);
     root.append(defs);
     const zoneLayer = svg("g", { "clip-path": "url(#plot-area)" });
@@ -299,13 +304,13 @@
     ];
     for (const [color, a, b] of zones) {
       const top = clampY(b), bottom = clampY(a);
-      if (bottom - top > 0.5) zoneLayer.append(svg("rect", { x: m.left, y: top, width: plotR - m.left, height: bottom - top, style: `fill: var(${color}); opacity: 0.5` }));
+      if (bottom - top > 0.5) zoneLayer.append(svg("rect", { x: m.left, y: top, width: plotR - m.left, height: bottom - top, style: `fill: var(${color}); opacity: 0.45` }));
     }
 
     // Grid and y labels
     const step = niceStep((yMax - yMin) / (mobile ? 4 : 5));
     for (let v = Math.ceil(yMin / step) * step; v <= yMax; v += step) {
-      zoneLayer.append(svg("line", { x1: m.left, x2: plotR, y1: y(v), y2: y(v), stroke: "#ffffff", "stroke-opacity": 0.9 }));
+      zoneLayer.append(svg("line", { x1: m.left, x2: plotR, y1: y(v), y2: y(v), style: "stroke: var(--card)", "stroke-opacity": 0.9 }));
       root.append(svg("text", { x: m.left - 6, y: y(v) + 4, "text-anchor": "end" }, num(v)));
     }
 
@@ -313,7 +318,7 @@
     const limits = [[t.high_cm, "Obergrenze", "high"], [t.low_cm, "Untergrenze", "low"]];
     for (const [v, label, side] of limits) {
       if (v >= yMin && v <= yMax) {
-        root.append(svg("line", { x1: m.left, x2: plotR, y1: y(v), y2: y(v), style: "stroke: var(--stop-light)", "stroke-width": 1.5 }));
+        root.append(svg("line", { x1: m.left, x2: plotR, y1: y(v), y2: y(v), style: "stroke: var(--stop-light)", "stroke-width": 1, "stroke-opacity": 0.8 }));
         const ty = side === "high" ? y(v) - 6 : y(v) + 14;
         root.append(svg("text", { x: m.left + 6, y: ty, class: "limit-label halo", style: "fill: var(--stop)" }, `${label} ${cm(v)}`));
       } else if (d.current) {
@@ -369,7 +374,7 @@
 
     // "jetzt" line and current value
     const nx = x(nowMs);
-    root.append(svg("line", { x1: nx, x2: nx, y1: m.top, y2: plotB, stroke: "#5f6f7d", "stroke-dasharray": "2 3" }));
+    root.append(svg("line", { x1: nx, x2: nx, y1: m.top, y2: plotB, style: "stroke: var(--faint)", "stroke-dasharray": "2 3" }));
     root.append(svg("rect", { x: nx - 20, y: plotB + 5, width: 40, height: 18, rx: 9, class: "now-pill" }));
     root.append(svg("text", { x: nx, y: plotB + 18, "text-anchor": "middle", class: "now-pill-text" }, "jetzt"));
     if (d.current) {
@@ -396,12 +401,12 @@
         root.append(label);
       }
       root.append(svg("circle", { cx: nx, cy: y(lv), r: 9, style: "fill: var(--ink)", opacity: 0.12 }));
-      root.append(svg("circle", { cx: nx, cy: y(lv), r: 5, style: "fill: var(--ink)", stroke: "#fff", "stroke-width": 2 }));
+      root.append(svg("circle", { cx: nx, cy: y(lv), r: 5, style: "fill: var(--ink); stroke: var(--card)", "stroke-width": 2 }));
     }
 
     // Hover / touch: nearest value with its distance to the limits
     const cursor = svg("line", { y1: m.top, y2: plotB, style: "stroke: var(--navy)", "stroke-width": 1, visibility: "hidden" });
-    const dot = svg("circle", { r: 4.5, style: "fill: #fff; stroke: var(--navy)", "stroke-width": 2, visibility: "hidden" });
+    const dot = svg("circle", { r: 4.5, style: "fill: var(--card); stroke: var(--ink)", "stroke-width": 2, visibility: "hidden" });
     root.append(cursor, dot);
     const tip = el("div", { class: "tooltip", hidden: "" });
     const all = [...hist.map((p) => ({ ...p, kind: "gemessen" })), ...fc.map((p) => ({ ...p, kind: "Vorhersage" }))];
@@ -705,7 +710,7 @@
   function bindSegmented(id, attr, apply) {
     const buttons = document.querySelectorAll(`#${id} button`);
     const sync = (value) => buttons.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset[attr] === String(value))));
-    buttons.forEach((b) => b.addEventListener("click", () => { apply(b.dataset[attr]); sync(b.dataset[attr]); renderChart(); }));
+    buttons.forEach((b) => b.addEventListener("click", () => { apply(b.dataset[attr]); sync(b.dataset[attr]); if (state.data) renderSummary(); renderChart(); }));
     return sync;
   }
 

@@ -23,7 +23,7 @@ def client(monkeypatch):
 def test_page_and_static_files(client):
     page = client.get("/")
     assert page.status_code == 200 and "Kann man heute rudern?" in page.text
-    for path in ("/static/app.js", "/static/style.css", "/static/fonts/raleway-latin-400-normal.woff2"):
+    for path in ("/static/app.js", "/static/style.css", "/static/rivers.json", "/static/favicon.svg"):
         assert client.get(path).status_code == 200, path
     assert client.get("/health").json() == {"status": "ok"}
 
