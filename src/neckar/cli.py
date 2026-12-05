@@ -4,6 +4,9 @@ Commands
 
     migrate     create or update roles, then apply pending schema migrations
     scheduler   run the jobs from the schedule file until stopped
+    ingest      fetch new values from LUBW, DWD and Open-Meteo, then validate
+    bootstrap   load historical CSV files from a folder
+    validate    run the plausibility checks again for the last days
     heartbeat   minimal job that only records a run (checks the whole chain)
     status      show the newest job runs
 
@@ -50,6 +53,40 @@ def cmd_heartbeat(_: argparse.Namespace) -> None:
         run.message = f"neckar {__version__}"
 
 
+def cmd_ingest(args: argparse.Namespace) -> None:
+    from neckar.db import connect
+    from neckar.jobs import ingest
+
+    only = [s.strip() for s in args.only.split(",")] if args.only else None
+    with connect(config.pipeline_db()) as conn:
+        if not ingest.run(conn, only):
+            raise SystemExit(1)
+
+
+def cmd_bootstrap(args: argparse.Namespace) -> None:
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    from neckar.db import connect
+    from neckar.jobs import bootstrap
+
+    since = datetime.fromisoformat(args.since).replace(tzinfo=timezone.utc)
+    with connect(config.pipeline_db()) as conn:
+        written = bootstrap.run(conn, Path(args.folder), since)
+    print(f"{sum(written.values())} rows written from {len(written)} file(s)")
+
+
+def cmd_validate(args: argparse.Namespace) -> None:
+    from datetime import datetime, timedelta, timezone
+
+    from neckar.db import connect
+    from neckar.jobs import ingest
+
+    with connect(config.pipeline_db()) as conn:
+        counts = ingest.validate(conn, datetime.now(timezone.utc) - timedelta(days=args.days))
+    print("new quarantine rows: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     from neckar.db import connect
 
@@ -75,6 +112,16 @@ def main(argv: list[str] | None = None) -> None:
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("migrate", help="create roles and apply migrations").set_defaults(func=cmd_migrate)
     sub.add_parser("scheduler", help="run scheduled jobs").set_defaults(func=cmd_scheduler)
+    ingest = sub.add_parser("ingest", help="fetch new values and validate")
+    ingest.add_argument("--only", help="comma separated subset of: lubw,dwd,open_meteo,dwd_recent")
+    ingest.set_defaults(func=cmd_ingest)
+    boot = sub.add_parser("bootstrap", help="load historical CSV files")
+    boot.add_argument("folder", help="folder with LUBW, DWD and Open-Meteo CSV files (searched recursively)")
+    boot.add_argument("--since", default="2000-01-01", help="ignore values before this date (default 2000-01-01)")
+    boot.set_defaults(func=cmd_bootstrap)
+    val = sub.add_parser("validate", help="run plausibility checks again")
+    val.add_argument("--days", type=int, default=3)
+    val.set_defaults(func=cmd_validate)
     sub.add_parser("heartbeat", help="record a test run").set_defaults(func=cmd_heartbeat)
     status = sub.add_parser("status", help="show the newest job runs")
     status.add_argument("--limit", type=int, default=20)

@@ -92,9 +92,9 @@ def ensure_roles(admin: config.DbTarget, passwords: config.RolePasswords, dbname
             )
 
         db = sql.Identifier(dbname)
-        # Only our roles may connect. The pipeline may create schemas.
+        # Only our roles may connect. The pipeline may create schemas and temp tables (bulk writes).
         cur.execute(sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(db))
-        cur.execute(sql.SQL("GRANT CONNECT, CREATE ON DATABASE {} TO {}").format(db, sql.Identifier(config.ROLE_PIPELINE)))
+        cur.execute(sql.SQL("GRANT CONNECT, CREATE, TEMPORARY ON DATABASE {} TO {}").format(db, sql.Identifier(config.ROLE_PIPELINE)))
         cur.execute(
             sql.SQL("GRANT CONNECT ON DATABASE {} TO {}, {}").format(
                 db, sql.Identifier(config.ROLE_DASHBOARD), sql.Identifier(config.ROLE_READ)

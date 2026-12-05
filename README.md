@@ -93,14 +93,12 @@ The dashboard container serves the app with gunicorn on port 8050 and exposes `/
 
 ## Architecture
 
-Database schema, migrations, scheduler, Docker Compose setup and CI exist (see `docs/betrieb.md`). The goal is that the whole project runs on any Linux machine with Docker: PostgreSQL as the only data store, scheduled jobs for data ingestion and forecasting, the dashboard reading finished forecasts from the database, and Caddy for HTTPS. The server is an Oracle Cloud VM (Ampere A1). The next steps are listed below.
+Database schema, migrations, scheduler, live data ingestion with validation, Docker Compose setup and CI exist (see `docs/betrieb.md`). The goal is that the whole project runs on any Linux machine with Docker: PostgreSQL as the only data store, scheduled jobs for data ingestion and forecasting, the dashboard reading finished forecasts from the database, and Caddy for HTTPS. The server is an Oracle Cloud VM (Ampere A1). The next steps are listed below.
 
-1. Live data adapters for every model input (gauges, discharge, DWD, Open-Meteo)
-2. Feature computation for the current time, sharing code with the training pipeline
-3. Forecast job that loads the trained model and writes 72 h forecasts with intervals
-4. `DatabaseProvider` and a feedback form in the dashboard
-5. Deployment to the VM and HTTPS
-6. Live sensor at the jetty
+1. Feature computation for the current time, sharing code with the training pipeline
+2. Forecast job that loads the trained model and writes 72 h forecasts with intervals
+3. `DatabaseProvider` and a feedback form in the dashboard
+4. Live sensor at the jetty
 
 ## Working with Git
 
