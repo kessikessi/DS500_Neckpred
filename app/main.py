@@ -85,9 +85,8 @@ def _feedback_card() -> html.Div:
         html.P(
             "Datenschutz: Wir speichern Kategorie, Kommentar, die gerade angezeigte Vorhersage und, falls angegeben, "
             "eure E-Mail-Adresse. Die IP-Adresse wird nicht gespeichert, nur ein nicht umkehrbarer Prüfwert gegen "
-            "Spam. Der Kommentar kann als Aufgabe im öffentlichen Projekt-Repository auf GitHub sichtbar werden, "
-            "bitte schreibt deshalb keine persönlichen Daten hinein. Die E-Mail-Adresse wird nicht veröffentlicht, "
-            "nur für Rückfragen genutzt und nach Ende des Projekts gelöscht.",
+            "Spam. Die Meldung wird nur an das Projektteam weitergeleitet und nicht veröffentlicht. "
+            "Die E-Mail-Adresse nutzen wir nur für Rückfragen und löschen sie nach Ende des Projekts.",
             className="muted small fb-privacy",
         ),
         class_name="feedback-card",
