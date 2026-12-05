@@ -12,9 +12,10 @@ import logging
 
 import pandas as pd
 import plotly.graph_objects as go
-from dash import Dash, Input, Output, dcc, html
+from dash import Dash, Input, Output, State, dcc, html, no_update
+from flask import request
 
-from app import config
+from app import config, feedback
 from app.data_provider import ForecastBundle, get_provider
 from app.status import classify_level, is_stale, to_local, trend, value_at_lead
 
@@ -48,6 +49,49 @@ def health() -> tuple[str, int]:
 
 def _card(*children, class_name: str = "") -> html.Div:
     return html.Div(children, className=f"card {class_name}".strip())
+
+
+def _feedback_card() -> html.Div:
+    return _card(
+        html.H2("Fehler melden"),
+        html.P("Stimmt die Vorhersage nicht mit dem überein, was ihr am Steg seht, oder hakt etwas auf der Seite? "
+               "Schreibt uns kurz, das hilft uns, das Modell zu verbessern.", className="muted"),
+        html.Div(
+            className="fb-form",
+            children=[
+                html.Label("Worum geht es?", htmlFor="fb-category"),
+                dcc.Dropdown(
+                    id="fb-category",
+                    options=[{"label": label, "value": key} for key, label in feedback.CATEGORIES.items()],
+                    placeholder="Bitte wählen",
+                    clearable=False,
+                    searchable=False,
+                ),
+                html.Label("Was ist euch aufgefallen?", htmlFor="fb-comment"),
+                dcc.Textarea(
+                    id="fb-comment", maxLength=feedback.MAX_COMMENT, className="fb-input",
+                    placeholder="Zum Beispiel: Laut Seite 120 cm, am Steg sah es heute um 17 Uhr deutlich niedriger aus.",
+                ),
+                html.Label("E-Mail für Rückfragen (freiwillig)", htmlFor="fb-email"),
+                dcc.Input(id="fb-email", type="email", maxLength=feedback.MAX_EMAIL, className="fb-input",
+                          autoComplete="email"),
+                # Honeypot: hidden from people, filled in by simple bots.
+                html.Div(dcc.Input(id="fb-website", type="text", autoComplete="off", name="website"),
+                         className="fb-hp", **{"aria-hidden": "true"}),
+                html.Button("Absenden", id="fb-submit", n_clicks=0, className="fb-button"),
+                html.Div(id="fb-result", role="status"),
+            ],
+        ),
+        html.P(
+            "Datenschutz: Wir speichern Kategorie, Kommentar, die gerade angezeigte Vorhersage und, falls angegeben, "
+            "eure E-Mail-Adresse. Die IP-Adresse wird nicht gespeichert, nur ein nicht umkehrbarer Prüfwert gegen "
+            "Spam. Der Kommentar kann als Aufgabe im öffentlichen Projekt-Repository auf GitHub sichtbar werden, "
+            "bitte schreibt deshalb keine persönlichen Daten hinein. Die E-Mail-Adresse wird nicht veröffentlicht, "
+            "nur für Rückfragen genutzt und nach Ende des Projekts gelöscht.",
+            className="muted small fb-privacy",
+        ),
+        class_name="feedback-card",
+    )
 
 
 app.layout = html.Div([
@@ -106,6 +150,7 @@ app.layout = html.Div([
                                className="muted"),
                         class_name="weather-card",
                     ),
+                    _feedback_card(),
                 ],
             ),
             html.Footer(
@@ -119,6 +164,7 @@ app.layout = html.Div([
                 ],
             ),
             dcc.Interval(id="refresh", interval=config.REFRESH_INTERVAL_MS),
+            dcc.Store(id="fb-context"),
         ],
     ),
 ])
@@ -261,6 +307,7 @@ def _empty_figure(message: str) -> go.Figure:
     Output("tiles", "children"),
     Output("chart", "figure"),
     Output("source-info", "children"),
+    Output("fb-context", "data"),
     Input("refresh", "n_intervals"),
     Input("horizon", "value"),
 )
@@ -278,10 +325,50 @@ def update(_n_intervals: int | None, horizon_h: int):
         logger.exception("Could not load forecast data")
         error = html.Div("Die Daten können gerade nicht geladen werden. Bitte später erneut versuchen.",
                          className="alert alert-error")
-        return [error], html.P("Keine Daten", className="muted"), [], _empty_figure("Keine Daten"), ""
+        return ([error], html.P("Keine Daten", className="muted"), [], _empty_figure("Keine Daten"), "",
+                {"error": "no data"})
 
     source = f"Quelle: {bundle.source} · Vorhersage erstellt {_fmt_datetime(bundle.issued_at)}"
-    return _alerts(bundle), _status(bundle), _tiles(bundle), _figure(bundle, horizon_h), source
+    return _alerts(bundle), _status(bundle), _tiles(bundle), _figure(bundle, horizon_h), source, _context(bundle)
+
+
+def _context(bundle: ForecastBundle) -> dict:
+    """What the person saw when sending feedback (stored with the message)."""
+    later = value_at_lead(bundle.forecast, bundle.issued_at, 3)
+    return {
+        "source": bundle.source,
+        "issued_at": bundle.issued_at.isoformat(),
+        "observed_at": bundle.observed["time"].iloc[-1].isoformat(),
+        "observed_cm": float(bundle.observed["level_cm"].iloc[-1]),
+        "forecast_3h_cm": float(later["level_cm"]) if later is not None else None,
+        "placeholder": bundle.is_placeholder,
+    }
+
+
+def _client_ip() -> str:
+    """Client address; behind Caddy the first entry of X-Forwarded-For."""
+    forwarded = request.headers.get("X-Forwarded-For", "")
+    return forwarded.split(",")[0].strip() or (request.remote_addr or "")
+
+
+@app.callback(
+    Output("fb-result", "children"),
+    Output("fb-comment", "value"),
+    Output("fb-email", "value"),
+    Input("fb-submit", "n_clicks"),
+    State("fb-category", "value"),
+    State("fb-comment", "value"),
+    State("fb-email", "value"),
+    State("fb-website", "value"),
+    State("fb-context", "data"),
+    prevent_initial_call=True,
+)
+def send_feedback(_clicks, category, comment, email, honeypot, context):
+    result = feedback.submit(category, comment, email, honeypot, _client_ip(), context)
+    message = html.Div(result.message, className=f"alert {'alert-info' if result.ok else 'alert-error'}")
+    if result.ok:
+        return message, "", ""
+    return message, no_update, no_update
 
 
 if __name__ == "__main__":

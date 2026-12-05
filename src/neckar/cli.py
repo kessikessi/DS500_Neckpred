@@ -8,6 +8,7 @@ Commands
     bootstrap   load historical CSV files from a folder
     validate    run the plausibility checks again for the last days
     predict     write the current forecast (transitional persistence model)
+    notify-feedback  forward new dashboard feedback as GitHub issues
     heartbeat   minimal job that only records a run (checks the whole chain)
     status      show the newest job runs
 
@@ -96,6 +97,14 @@ def cmd_predict(_: argparse.Namespace) -> None:
         predict.run(conn)
 
 
+def cmd_notify(_: argparse.Namespace) -> None:
+    from neckar.db import connect
+    from neckar.jobs import notify
+
+    with connect(config.pipeline_db()) as conn:
+        notify.run(conn)
+
+
 def cmd_status(args: argparse.Namespace) -> None:
     from neckar.db import connect
 
@@ -132,6 +141,7 @@ def main(argv: list[str] | None = None) -> None:
     val.add_argument("--days", type=int, default=3)
     val.set_defaults(func=cmd_validate)
     sub.add_parser("predict", help="write the current forecast").set_defaults(func=cmd_predict)
+    sub.add_parser("notify-feedback", help="forward feedback as GitHub issues").set_defaults(func=cmd_notify)
     sub.add_parser("heartbeat", help="record a test run").set_defaults(func=cmd_heartbeat)
     status = sub.add_parser("status", help="show the newest job runs")
     status.add_argument("--limit", type=int, default=20)

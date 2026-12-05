@@ -102,6 +102,7 @@ h2 {
   .grid { grid-template-columns: 1fr 2fr; }
   .chart-card { grid-column: 1 / -1; }
   .weather-card { grid-column: 1 / -1; }
+  .feedback-card { grid-column: 1 / -1; }
   .hero h1 { font-size: 2.6rem; }
 }
 
@@ -150,3 +151,14 @@ h2 {
 .weather-card h2 { color: var(--blue-dark); }
 
 .footer { margin-top: 24px; text-align: center; font-size: 0.85rem; }
+
+/* Feedback form */
+.fb-form { display: grid; gap: 6px; max-width: 640px; }
+.fb-form label { font-weight: 600; margin-top: 8px; }
+.fb-input { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; border: 1px solid #c8ced6; border-radius: 4px; }
+textarea.fb-input { min-height: 110px; resize: vertical; }
+.fb-button { justify-self: start; margin-top: 12px; padding: 10px 22px; font: inherit; font-weight: 600; color: #fff; background: var(--blue); border: 0; border-radius: 4px; cursor: pointer; }
+.fb-button:hover { background: var(--blue-dark); }
+.fb-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.fb-privacy { margin-top: 16px; max-width: 720px; }
+#fb-result .alert { margin-top: 12px; margin-bottom: 0; }

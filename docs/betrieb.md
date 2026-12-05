@@ -129,6 +129,15 @@ Das Modell steht in `ml.model` als `persistence`, Version 1, und ist aktiv. Pers
 
 Damit das Dashboard die Datenbank liest statt Platzhalterdaten, muss in der `.env` auf dem Server `NECKAR_DATA_PROVIDER=database` stehen.
 
+## Feedback
+
+Im Dashboard können Nutzer über das Formular "Fehler melden" eine Kategorie, einen Kommentar und freiwillig eine E-Mail-Adresse schicken. Mitgespeichert wird, welche Vorhersage gerade zu sehen war. Alles landet in `ops.feedback`.
+
+- **Spam-Schutz.** Ein unsichtbares Feld fängt einfache Bots ab. Pro Absender sind 5 Meldungen pro Stunde erlaubt, insgesamt 50. Die IP-Adresse wird nicht gespeichert, nur ein Prüfwert mit dem geheimen `NECKAR_FEEDBACK_SALT` aus der `.env`.
+- **Weiterleitung.** Der Job `notify-feedback` läuft alle 15 Minuten und legt für jede neue Meldung ein GitHub Issue an, ohne E-Mail-Adresse. Dafür braucht die `.env` `NECKAR_GITHUB_REPO` und `NECKAR_GITHUB_TOKEN`. Ohne Token bleibt alles in der Datenbank und `ops.job_run` vermerkt, wie viele Meldungen warten.
+- **Token anlegen.** Auf GitHub unter Settings, Developer settings, Personal access tokens, Fine-grained tokens ein Token nur für dieses Repository mit der Berechtigung "Issues: Read and write" erzeugen.
+- **Meldungen lesen.** `docker compose exec db psql -U neckar_admin -d neckar -c "SELECT created_at, category, comment, contact_email FROM ops.feedback ORDER BY created_at DESC"`
+
 ## Historische Daten laden (bootstrap)
 
 Live-Daten gibt es erst ab dem ersten `ingest`. Die Vergangenheit kommt aus den CSV-Dateien des Teams (`data/intermediate` und `data/moe_raw` im Repo). `neckar bootstrap` erkennt LUBW-Exporte, DWD-Stundentabellen und Open-Meteo-Exporte am Kopf der Datei. Der Lauf ist wiederholbar und schreibt beim zweiten Mal nur geänderte Werte.

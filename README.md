@@ -97,8 +97,7 @@ Database schema, migrations, scheduler, live data ingestion with validation, Doc
 
 1. Feature computation for the current time, sharing code with the training pipeline
 2. Forecast job for the trained model (72 h with conformal intervals), replacing the transitional persistence model
-3. Feedback form in the dashboard
-4. Live sensor at the jetty
+3. Live sensor at the jetty
 
 ## Working with Git
 
