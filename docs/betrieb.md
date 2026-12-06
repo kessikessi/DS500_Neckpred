@@ -103,7 +103,8 @@ Der Job `ingest` läuft alle 15 Minuten (7, 22, 37 und 52 Minuten nach der volle
 | LUBW-Pegel | Wasserstand und Abfluss von Kirchentellinsfurt, Horb, Oberndorf, Rottweil, Pfäffingen (Ammer), Tübingen (Steinlach) | Datei `js/hvz-data-peg-db.js` der Hochwasservorhersagezentrale, immer nur der neueste Wert | alle 15 Minuten |
 | DWD | Niederschlag und Lufttemperatur der Stationen 02074, 03278, 03402, 04931, 06275 | 10-Minuten-Dateien `now` auf opendata.dwd.de, zu Stundenwerten zusammengefasst | mehrmals pro Stunde |
 | DWD stündlich | dieselben Größen als offizielle Stundenwerte, etwa 500 Tage zurück | `hourly/.../recent` auf opendata.dwd.de, täglich um 09:41 UTC mit `ingest --only dwd_recent` | einmal am Tag |
-| Open-Meteo | Temperatur, Niederschlag, Niederschlagswahrscheinlichkeit und Wind (Geschwindigkeit, Richtung, Böen) für den Gitterpunkt Tübingen, 2 Tage zurück und 4 Tage voraus | api.open-meteo.com | stündlich |
+| Open-Meteo | Temperatur, Niederschlag, Niederschlagswahrscheinlichkeit, Wind (Geschwindigkeit, Richtung, Böen), Sichtweite und Wettercode für den Gitterpunkt Tübingen, 2 Tage zurück und 4 Tage voraus | api.open-meteo.com | stündlich |
+| DWD Warnungen | Amtliche Wetterwarnungen auf Deutsch und Englisch für die Warnzellen Stadt Tübingen und Kirchentellinsfurt (andere über `NECKAR_DWD_WARNCELLS`), ersetzt jeweils den Inhalt von `raw.weather_alert` | opendata.dwd.de, CAP-Dateien COMMUNEUNION | alle 15 Minuten mit `ingest` |
 
 Welche Stationen abgefragt werden, steht in `core.station` (Migration `V002`). Eine neue Station kommt über eine neue Migration dazu, nicht über Code.
 

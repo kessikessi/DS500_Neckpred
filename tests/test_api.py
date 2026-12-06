@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from datetime import datetime, timedelta, timezone
 
 import psycopg
@@ -23,9 +25,17 @@ def client(monkeypatch):
 def test_page_and_static_files(client):
     page = client.get("/")
     assert page.status_code == 200 and "Kann man heute rudern?" in page.text
-    for path in ("/static/app.js", "/static/style.css", "/static/fonts/raleway-latin-400-normal.woff2"):
+    for path in ("/static/app.js", "/static/style.css", "/static/rivers.json", "/static/favicon.svg"):
         assert client.get(path).status_code == 200, path
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_river_map_data_matches_the_gauges(client):
+    geo = client.get("/static/rivers.json").json()
+    assert set(geo["gauges"]) == {s for s, _, _ in config.UPSTREAM} | {config.TARGET_STATION}
+    assert {"Neckar", "Steinlach", "Ammer"} <= set(geo["rivers"]) and "OpenStreetMap" in geo["attribution"]
+    for lat, lon in geo["gauges"].values():
+        assert 48.1 < lat < 48.6 and 8.5 < lon < 9.2
 
 
 def test_dashboard_json(client):
@@ -74,9 +84,19 @@ def test_database_snapshot(database, monkeypatch):
                        ("wind_gusts", hour, 30), ("precipitation", hour, 9.9)]
             weather += [("precipitation", hour + timedelta(hours=k), 0.2) for k in (1, 2, 3)]
             weather += [("precipitation_probability", hour + timedelta(hours=k), p) for k, p in ((1, 10), (2, 40), (3, 20))]
+            weather += [("visibility", hour, 8000), ("visibility", hour + timedelta(hours=2), 150),
+                        ("weather_code", hour + timedelta(hours=1), 95), ("wind_gusts", hour + timedelta(hours=3), 55)]
             cur.executemany(
                 "INSERT INTO raw.weather_forecast (location_id, variable, issued_at, valid_time, value, source) VALUES ('om:tuebingen', %s, %s, %s, %s, 'open_meteo')",
                 [(v, hour, t, x) for v, t, x in weather],
+            )
+            cur.execute(
+                """INSERT INTO raw.weather_alert (alert_id, warn_cell_id, fetched_at, status, severity, event_code,
+                       onset, expires, headline_de, headline_en)
+                   VALUES ('a1', 808416041, now(), 'actual', 'moderate', 59, %s, %s, 'Amtliche WARNUNG vor NEBEL', NULL),
+                          ('a1', 808416022, now(), 'actual', 'moderate', 59, %s, %s, 'Amtliche WARNUNG vor NEBEL', NULL),
+                          ('old', 808416041, now(), 'actual', 'severe', 31, %s, %s, 'Abgelaufen', 'Expired')""",
+                (hour, hour + timedelta(hours=10), hour, hour + timedelta(hours=10), hour - timedelta(hours=5), hour - timedelta(hours=1)),
             )
         conn.commit()
 
@@ -92,9 +112,32 @@ def test_database_snapshot(database, monkeypatch):
     w = snap["weather"]
     assert (w["temperature_c"], w["wind_kmh"], w["wind_direction_deg"], w["gusts_kmh"]) == (4.5, 12, 225, 30)
     assert w["rain_3h_mm"] == 0.6 and w["rain_probability_pct"] == 40  # the hour before now is not counted
+    assert w["visibility_m"] == 8000 and "_ahead" not in w
+    kinds = [x["kind"] for x in snap["warnings"]]
+    assert kinds == ["official", "fog", "thunderstorm", "gusts"]
+    official = snap["warnings"][0]
+    assert official["headline"] == {"de": "Amtliche WARNUNG vor NEBEL", "en": "Amtliche WARNUNG vor NEBEL"}
+    assert snap["warnings"][1]["level"] == "severe" and snap["warnings"][1]["visibility_m"] == 150
+    assert snap["warnings"][3]["level"] == "moderate"
     horb = next(s for s in snap["upstream"] if s["station_id"] == "lubw:horb")
     assert horb["level_cm"] == 37 and horb["trend"]["text"] == "fallend"
     steinlach = next(s for s in snap["upstream"] if s["station_id"] == "lubw:tuebingen-steinlach")
     assert steinlach["discharge_m3s"] == 0.3 and steinlach["level_cm"] is None
     rottweil = next(s for s in snap["upstream"] if s["station_id"] == "lubw:rottweil")
     assert rottweil["time"] is None and rottweil["trend"] is None
+
+
+def test_every_text_has_an_english_translation():
+    """Each key of the German dictionary in i18n.js also exists in the English one."""
+    from pathlib import Path
+
+    src = (Path(api.STATIC) / "i18n.js").read_text(encoding="utf-8")
+    de_block = src[src.index("const de = {"):src.index("const en = {")]
+    en_block = src[src.index("const en = {"):src.index("const dicts")]
+    keys = lambda block: set(re.findall(r'^    "([\w.]+)":', block, flags=re.M))
+    missing = keys(de_block) - keys(en_block)
+    assert not missing, f"missing English texts: {sorted(missing)}"
+    html = (Path(api.STATIC) / "index.html").read_text(encoding="utf-8")
+    used = set(re.findall(r'data-i18n(?:-html)?="([\w.]+)"', html)) | {
+        k for pair in re.findall(r'data-i18n-attr="([^"]+)"', html) for k in re.findall(r":([\w.]+)", pair)}
+    assert used <= keys(de_block), f"keys used in index.html but not defined: {sorted(used - keys(de_block))}"

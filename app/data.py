@@ -20,6 +20,9 @@ Shape of the result::
       "forecast": {"issued_at", "model", "note", "stale",
                    "points": [{"time", "level_cm", "lower_cm", "upper_cm"}, ...],
                    "leads": [{"hours", "time", "level_cm", "lower_cm", "upper_cm", "status"}, ...]},
+      "warnings": [{"kind": "official", "level", "onset", "expires", "event", "headline",
+                    "description", "instruction"} ...,          # texts as {"de", "en"}
+                   {"kind": "fog" | "thunderstorm" | "gusts", "level", "time", ...}],
       "weather": {"issued_at", "temperature_c", "rain_3h_mm", "rain_probability_pct",
                   "wind_kmh", "wind_direction_deg", "gusts_kmh"},
       "upstream": [{"station_id", "name", "kind", "time", "level_cm", "discharge_m3s", "trend"}, ...]
@@ -139,7 +142,9 @@ def _weather(cur, now: datetime) -> dict | None:
     )
     now_values: dict[str, float] = {}
     rain, probability = [], []
+    ahead: dict[str, list[tuple[datetime, float]]] = {}  # hour .. hour+3, for warnings
     for variable, valid_time, value in cur.fetchall():
+        ahead.setdefault(variable, []).append((valid_time, value))
         if valid_time == hour:
             now_values[variable] = value
         else:  # precipitation of the hour ending at valid_time, so the next 3 hours are hour+1 .. hour+3
@@ -155,7 +160,71 @@ def _weather(cur, now: datetime) -> dict | None:
         "wind_kmh": _round(now_values.get("wind_speed"), 0),
         "wind_direction_deg": _round(now_values.get("wind_direction"), 0),
         "gusts_kmh": _round(now_values.get("wind_gusts"), 0),
+        "visibility_m": _round(now_values.get("visibility"), -1),
+        "_ahead": ahead,  # removed before the answer is sent, see weather_warnings()
     }
+
+
+# --------------------------------------------------------------------------
+# Warnings
+# --------------------------------------------------------------------------
+
+SEVERITY_RANK = {"extreme": 4, "severe": 3, "moderate": 2, "minor": 1}
+
+
+def weather_warnings(weather: dict | None) -> list[dict]:
+    """Hints from the Open-Meteo forecast for the next 3 hours: fog, thunderstorm, gusts.
+
+    Thresholds are set in app/config.py. The page words them in German or English.
+    """
+    if not weather:
+        return []
+    ahead = weather.pop("_ahead", {}) or {}
+    out: list[dict] = []
+    vis = sorted(ahead.get("visibility", []), key=lambda tv: tv[1])
+    if vis and vis[0][1] < config.FOG_VISIBILITY_M:
+        t, v = vis[0]
+        level = "severe" if v < config.DENSE_FOG_VISIBILITY_M else "moderate"
+        out.append({"kind": "fog", "level": level, "time": _iso(t), "visibility_m": _round(v, -1)})
+    storm = sorted(t for t, code in ahead.get("weather_code", []) if 95 <= code <= 99)
+    if storm:
+        out.append({"kind": "thunderstorm", "level": "severe", "time": _iso(storm[0])})
+    gusts = sorted(ahead.get("wind_gusts", []), key=lambda tv: -tv[1])
+    if gusts and gusts[0][1] >= config.GUST_WARN_KMH:
+        t, v = gusts[0]
+        level = "severe" if v >= config.GUST_SEVERE_KMH else "moderate"
+        out.append({"kind": "gusts", "level": level, "time": _iso(t), "gusts_kmh": _round(v, 0)})
+    return out
+
+
+def _official_alerts(cur, now: datetime) -> list[dict]:
+    """Official DWD warnings that apply now or start within the next 12 hours."""
+    cur.execute(
+        """
+        SELECT DISTINCT ON (alert_id) alert_id, severity, event_code, onset, expires, response_type,
+               event_de, event_en, headline_de, headline_en, description_de, description_en,
+               instruction_de, instruction_en
+          FROM raw.weather_alert
+         WHERE (expires IS NULL OR expires > %s) AND (onset IS NULL OR onset < %s)
+         ORDER BY alert_id
+        """,
+        (now, now + timedelta(hours=12)),
+    )
+    out = []
+    for row in cur.fetchall():
+        (alert_id, severity, code, onset, expires, response, ev_de, ev_en, hl_de, hl_en,
+         ds_de, ds_en, in_de, in_en) = row
+        out.append({
+            "kind": "official", "source": "DWD", "id": alert_id,
+            "level": severity or "minor", "event_code": code, "response": response,
+            "onset": _iso(onset), "expires": _iso(expires),
+            "event": {"de": ev_de, "en": ev_en or ev_de},
+            "headline": {"de": hl_de, "en": hl_en or hl_de},
+            "description": {"de": ds_de, "en": ds_en or ds_de},
+            "instruction": {"de": in_de, "en": in_en or in_de},
+        })
+    out.sort(key=lambda a: (-SEVERITY_RANK.get(a["level"], 0), a["onset"] or ""))
+    return out
 
 
 def _database_snapshot(now: datetime) -> dict:
@@ -192,6 +261,7 @@ def _database_snapshot(now: datetime) -> dict:
             )
             forecast = _forecast(model_name, issued_at, cur.fetchall(), now)
         weather = _weather(cur, now)
+        official = _official_alerts(cur, now)
 
     def last(series):
         return series[-1][1] if series else None
@@ -219,6 +289,7 @@ def _database_snapshot(now: datetime) -> dict:
         "current": _current(levels[target], last(discharge[target]), now),
         "history": history,
         "forecast": forecast,
+        "warnings": official + weather_warnings(weather),
         "weather": weather,
         "upstream": upstream,
     }
@@ -261,7 +332,8 @@ def _dummy_snapshot(now: datetime) -> dict:
         "forecast": _forecast("persistence", issued_at, rows, now),
         "weather": {"issued_at": _iso(now.replace(minute=0, second=0, microsecond=0)), "temperature_c": 4.5,
                     "rain_3h_mm": 0.4, "rain_probability_pct": 30, "wind_kmh": 12, "wind_direction_deg": 225,
-                    "gusts_kmh": 28},
+                    "gusts_kmh": 28, "visibility_m": 8000},
+        "warnings": [],
         "upstream": upstream,
     }
 

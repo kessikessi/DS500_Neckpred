@@ -58,8 +58,10 @@ neckar ingest / predict  --writes-->  PostgreSQL (core.observation, ml.forecast,
 
 * `app/data.py` is the only interface between the page and the pipeline. It collects the current level with its measured 3 h trend, 72 h of history, the newest forecast of the active model, the weather in Tübingen (Open-Meteo) and the upstream gauges. All times are UTC, levels in cm. The shape of the result is documented at the top of the file.
 * `app/api.py` serves that dictionary as JSON and the static page. Database answers are reused for 20 seconds, so many open pages cost one query.
-* `app/static/app.js` loads `/api/dashboard` every 60 seconds and draws everything, including the chart (plain SVG, no chart library). Desktop follows design draft A, phones below 720 px follow draft B (`style.css`).
-* Fonts are served from `app/static/fonts`, so the page makes no request to Google or any other third party.
+* `app/static/app.js` loads `/api/dashboard` every 60 seconds and draws everything, including the chart (plain SVG, no chart library). The chart shows the rowing limits as coloured zones and the distance from the current level to both limits. Desktop follows design draft A, phones below 720 px follow draft B (`style.css`).
+* The page uses the system font (SF on Apple devices, Segoe UI on Windows, Roboto on Android) and loads nothing from third parties. It follows the light or dark appearance of the device.
+* The page is available in German and English (button in the top bar, the choice is remembered). All texts live in `app/static/i18n.js`; a test checks that every German text has an English counterpart.
+* Weather warnings at the top of the page: official DWD warnings for Tuebingen and Kirchentellinsfurt (`raw.weather_alert`, both languages from the DWD) and hints from the Open-Meteo forecast for the next 3 hours (fog below 1000 m visibility, thunderstorm, gusts from 50 km/h). Thresholds in `app/config.py`.
 * `app/status.py` contains the traffic light and trend logic. It is unit tested.
 * `app/config.py` holds all settings. Each can be overridden with an environment variable.
 
