@@ -74,6 +74,23 @@ services:
         condition: service_completed_successfully
     logging: *logging
 
+  # Jetty sensor: receives the uplinks from The Things Network over MQTT and
+  # runs permanently (TTN keeps no messages for a disconnected client).
+  # Only waits while NECKAR_TTN_API_KEY is empty.
+  sensor:
+    image: *pipeline-image
+    command: ["neckar", "sensor"]
+    restart: unless-stopped
+    environment:
+      <<: *pipeline-env
+      NECKAR_TTN_API_KEY: ${NECKAR_TTN_API_KEY:-}
+      NECKAR_TTN_APP_ID: ${NECKAR_TTN_APP_ID:-}
+      NECKAR_TTN_HOST: ${NECKAR_TTN_HOST:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    logging: *logging
+
   dashboard:
     image: ghcr.io/kessikessi/neckar-dashboard:${NECKAR_IMAGE_TAG:-latest}
     restart: unless-stopped

@@ -9,6 +9,7 @@ Wie die Pipeline mit Datenbank und Dashboard lokal und auf dem Server läuft. Vo
 | `db` | PostgreSQL 16, Daten im Volume `pgdata` |
 | `migrate` | läuft bei jedem Start einmal, legt Datenbankbenutzer an oder aktualisiert ihre Passwörter und spielt neue Migrationen aus `db/migrations/` ein |
 | `scheduler` | startet die Jobs aus `docker/schedule.txt` (Zeiten in UTC), unter anderem `ingest` alle 15 Minuten |
+| `sensor` | läuft dauerhaft, empfängt die Messwerte des Sensors am Steg von The Things Network (MQTT) und schreibt sie in die Datenbank. Wartet nur, solange `NECKAR_TTN_API_KEY` leer ist. |
 | `dashboard` | Webseite (FastAPI und JavaScript), liest Messwerte, Prognosen und Wetter und darf nur Feedback schreiben |
 | `caddy` | nur auf dem Server, HTTPS mit automatischem Zertifikat |
 | `backup` | nur auf dem Server, nächtlicher `pg_dump`, 14 Tage aufbewahrt |
@@ -117,6 +118,36 @@ Nach jedem Lauf prüft `validate` die Werte der letzten drei Tage. Auffällige W
 | `range` | Werte außerhalb der Grenzen in `core.variable` |
 | `spike` | einzelne Werte, die weiter als `max_step` von beiden Nachbarn abweichen und sofort zurückspringen. Ein echter Hochwasseranstieg bleibt stehen. |
 | `flatline` | Wasserstand oder Abfluss, der mindestens 48 Stunden exakt gleich bleibt |
+
+## Sensor am Steg
+
+Am Steg misst ein ELV-LW-INT1 mit Ultraschallsensor DUS1 den Abstand bis zur Wasseroberfläche in mm. Er sendet per LoRaWAN an The Things Network (Anwendung `trv-pegelmessstelle`, Gerät `trv-sensor1`). Der Dienst `sensor` meldet sich beim MQTT-Server `eu1.cloud.thethings.network` (Port 8883, TLS) an und bekommt jede Nachricht sofort zugestellt. TTN speichert nichts zwischen. Was ankommt, während der Dienst nicht läuft, ist verloren.
+
+Einrichtung auf dem Server: den API-Schlüssel (`NNSXS.…`) mit `nano .env` als `NECKAR_TTN_API_KEY` eintragen, dann `docker compose up -d`. Den Schlüssel nie committen und nicht in einen Chat kopieren.
+
+| Wo | Was |
+|---|---|
+| `raw.sensor_uplink` | jede Nachricht, auch ohne brauchbaren Messwert. `error` nennt den Grund, zum Beispiel `sensor reported Overflow` oder `no measurement in Device-Info frame`. Testnachrichten aus der TTN-Konsole haben `simulated = true`. |
+| `raw.observation` | brauchbare Messwerte als `sensor_distance` (mm) und `supply_voltage` (V) der Station `steg`. Sie laufen durch dieselbe Prüfung wie die Pegel. |
+| `core.sensor_level` | Abstand und daraus berechneter Wasserstand in cm |
+
+Der Wasserstand ist `(sensor_height_mm - Abstand) / 10`. `sensor_height_mm` ist die Höhe des Sensors über dem Bezugspunkt der Grenzwerte und steht in `core.station.meta`. Solange sie fehlt, ist `water_level_cm` leer. Eintragen geht mit
+
+```
+UPDATE core.station SET meta = jsonb_set(meta, '{sensor_height_mm}', '1850') WHERE station_id = 'steg';
+```
+
+Weil nur die Rohwerte gespeichert sind, gilt eine korrigierte Höhe sofort auch für alle alten Werte.
+
+Prüfen
+
+```
+docker compose logs sensor --tail 20
+docker compose exec db psql -U neckar_admin -d neckar -c \
+  "SELECT received_at, frame_type, distance_mm, error, supply_voltage, rssi FROM raw.sensor_uplink ORDER BY received_at DESC LIMIT 10"
+```
+
+`Connected to eu1.cloud.thethings.network` im Log heißt, die Anmeldung hat geklappt. `TTN refused the connection: Not authorized` heißt, Schlüssel oder Anwendungsname stimmen nicht oder der Schlüssel ist abgelaufen.
 
 ## Prognose (Übergangsmodell)
 
