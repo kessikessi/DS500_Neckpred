@@ -105,7 +105,7 @@ Database schema, migrations, scheduler, live data ingestion with validation, Doc
 
 1. Feature computation for the current time, sharing code with the training pipeline
 2. Forecast job for the trained model (72 h with conformal intervals), replacing the transitional persistence model
-3. Live sensor at the jetty
+3. Live sensor at the jetty: values are received and stored (service `sensor`, see `docs/betrieb.md`). Still open are the mounting height for the conversion into a water level and using the values in the dashboard and the model
 
 ## Working with Git
 
